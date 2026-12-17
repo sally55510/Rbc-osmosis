@@ -1,0 +1,3732 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>적혈구 삼투 현상 모델링 시뮬레이터</title>
+  <style>
+    /* ==========================================================================
+       1. 기본 디자인 토큰 (외부 라이브러리 / CDN / 외부 폰트 없음)
+       ========================================================================== */
+    :root {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --text-muted: #64748b;
+
+      --crimson: #e11d48;
+      --crimson-soft: #ffe4e6;
+      --crimson-border: #fda4af;
+
+      --purple: #7c3aed;
+      --purple-soft: #ede9fe;
+      --purple-border: #c4b5fd;
+
+      --blue: #2563eb;
+      --blue-soft: #dbeafe;
+      --blue-border: #93c5fd;
+
+      --emerald: #059669;
+      --emerald-soft: #d1fae5;
+      --emerald-border: #6ee7b7;
+
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --amber-border: #fcd34d;
+
+      --danger: #dc2626;
+      --danger-soft: #fff1f2;
+
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
+      --shadow-sm: 0 1px 4px rgba(15, 23, 42, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      line-height: 1.45;
+      overflow-x: hidden;
+      touch-action: manipulation;
+    }
+
+    /* 퀴즈 진행 중 한 화면 잠금 */
+    body.quiz-active-lock {
+      min-height: 100dvh;
+      height: 100dvh;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    @media (max-height: 620px) {
+      body.quiz-active-lock {
+        height: auto;
+        overflow-y: auto;
+      }
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 8px 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    body.quiz-active-lock .app {
+      height: 100dvh;
+      padding: 6px 10px 10px;
+      gap: 6px;
+    }
+
+    /* ==========================================================================
+       2. 상단 헤더 & 3개 탭 내비게이션
+       ========================================================================== */
+    .topbar {
+      position: sticky;
+      top: 6px;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 7px 12px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #f43f5e, #be123c);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tab-nav {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: #eef2f7;
+      padding: 3px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      width: 100%;
+    }
+
+    @media (min-width: 720px) {
+      .tab-nav {
+        width: auto;
+        display: inline-flex;
+      }
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--text-sub);
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--bg-card);
+      color: var(--text-main);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tab-btn.locked {
+      color: #94a3b8;
+      opacity: 0.62;
+      cursor: not-allowed;
+    }
+
+    .lock-icon {
+      display: none;
+      font-size: 0.75rem;
+    }
+
+    .tab-btn.locked .lock-icon {
+      display: inline;
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    body.quiz-active-lock #panelQuiz.active {
+      flex: 1;
+      min-height: 0;
+      gap: 6px;
+    }
+
+    /* 플로팅 토스트 */
+    .toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 999;
+      background: rgba(15, 23, 42, 0.94);
+      color: #ffffff;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ==========================================================================
+       3. 탭 1: 1. 시뮬레이션 (한눈에 보이는 컴팩트 레이아웃)
+       ========================================================================== */
+    .sim-top-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+      gap: 9px;
+      align-items: stretch;
+    }
+
+    .rbc-card {
+      position: relative;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .rbc-canvas-wrap {
+      width: 100%;
+      height: 236px;
+      position: relative;
+    }
+
+    /* 좌측 상단: 은은한 물 알갱이 범례 알약 */
+    .water-legend-pill {
+      position: absolute;
+      top: 9px;
+      left: 9px;
+      z-index: 6;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.88);
+      color: var(--text-sub);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .water-legend-pill .drop-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.45);
+      flex-shrink: 0;
+    }
+
+    /* 우측 상단: 현재 농도 배지 */
+    .sim-conc-pill {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      z-index: 6;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.78rem;
+      font-weight: 900;
+      color: var(--text-main);
+      pointer-events: none;
+    }
+
+    .burst-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 7;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 14px;
+      gap: 7px;
+      pointer-events: none;
+    }
+
+    .burst-overlay.visible {
+      display: flex;
+    }
+
+    .burst-badge {
+      background: rgba(255, 241, 242, 0.96);
+      color: var(--danger);
+      border: 1.5px solid var(--crimson-border);
+      font-size: 0.9rem;
+      font-weight: 900;
+      padding: 5px 15px;
+      border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(220, 38, 38, 0.16);
+    }
+
+    .restore-btn {
+      pointer-events: auto;
+      appearance: none;
+      border: none;
+      background: var(--crimson);
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 7px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(225, 29, 72, 0.28);
+      transition: transform 0.1s ease;
+    }
+
+    .restore-btn:active {
+      transform: scale(0.96);
+    }
+
+    .sim-right-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .mini-graphs-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
+    .mini-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow);
+      padding: 5px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .mini-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 0 2px;
+      gap: 4px;
+    }
+
+    .mini-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dot-swatch {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .mini-tag {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 1px 7px;
+      white-space: nowrap;
+    }
+
+    .mini-tag.is-burst {
+      color: var(--danger);
+      background: var(--danger-soft);
+      border-color: var(--crimson-border);
+      font-weight: 800;
+    }
+
+    .mini-canvas-wrap {
+      width: 100%;
+      height: 82px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .symmetry-note {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 6px 10px;
+      font-size: 0.69rem;
+      font-weight: 700;
+      line-height: 1.38;
+      color: var(--text-sub);
+      word-break: keep-all;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .symmetry-note.is-alert {
+      background: var(--danger-soft);
+      border: 1.5px solid #fb7185;
+      color: var(--danger);
+    }
+
+    .symmetry-note.is-warn {
+      background: var(--amber-soft);
+      border: 1.5px solid var(--amber-border);
+      color: #92400e;
+    }
+
+    @media (max-width: 720px) {
+      .sim-top-grid {
+        grid-template-columns: 1fr;
+        gap: 7px;
+      }
+      .rbc-canvas-wrap {
+        height: 205px;
+      }
+      .mini-graphs-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+      .mini-canvas-wrap {
+        height: 88px;
+      }
+      .mini-header {
+        font-size: 0.67rem;
+      }
+      .mini-tag {
+        display: none;
+      }
+    }
+
+    /* 하단 3열 수치 카드 */
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .metric-card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 7px 11px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .metric-card.is-warn   { background: #fffbeb; border-color: var(--amber-border); }
+    .metric-card.is-danger { background: var(--danger-soft); border-color: var(--crimson-border); }
+    .metric-card.is-normal { background: #ecfdf5; border-color: var(--emerald-border); }
+    .metric-card.is-low    { background: #eff6ff; border-color: var(--blue-border); }
+
+    .metric-name {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--text-sub);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .metric-val {
+      font-size: 1.04rem;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metric-val.purple  { color: var(--purple); }
+    .metric-val.crimson { color: var(--crimson); }
+    .metric-val.danger  { color: var(--danger); }
+    .metric-val.emerald { color: var(--emerald); }
+    .metric-val.blue    { color: var(--blue); }
+    .metric-val.amber   { color: var(--amber); }
+
+    @media (max-width: 560px) {
+      .metric-card { padding: 6px 8px; }
+      .metric-val { font-size: 0.86rem; }
+    }
+
+    /* 하단 슬라이더 카드 */
+    .control-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .slider-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .slider-label {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--text-sub);
+    }
+
+    .slider-readout {
+      font-size: 1.32rem;
+      font-weight: 900;
+      color: var(--text-main);
+    }
+
+    .slider-wrap {
+      position: relative;
+      width: 100%;
+      height: 26px;
+      display: flex;
+      align-items: center;
+    }
+
+    .slider-normal-tick {
+      position: absolute;
+      left: calc((0.87 - 0.30) / (3.00 - 0.30) * 100%);
+      width: calc((0.93 - 0.87) / (3.00 - 0.30) * 100%);
+      min-width: 8px;
+      height: 16px;
+      border-radius: 4px;
+      background: rgba(16, 185, 129, 0.28);
+      border: 1px solid rgba(5, 150, 105, 0.55);
+      pointer-events: none;
+    }
+
+    input[type="range"] {
+      position: relative;
+      z-index: 2;
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--text-main);
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+      cursor: grab;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--text-main);
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+      cursor: grab;
+    }
+
+    .preset-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .preset-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #eef2f7;
+      color: var(--text-sub);
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 6px 3px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .preset-btn:hover { background: #e2e8f0; color: var(--text-main); }
+    .preset-btn.p-red    { color: var(--danger); }
+    .preset-btn.p-blue   { color: var(--blue); }
+    .preset-btn.p-green  { color: var(--emerald); }
+    .preset-btn.p-purple { color: var(--purple); }
+    .preset-btn.p-amber  { color: var(--amber); }
+
+    @media (max-width: 480px) {
+      .preset-btn { font-size: 0.64rem; padding: 6px 2px; }
+    }
+
+    /* ==========================================================================
+       4. 탭 2: 2. 농도 추리 퀴즈
+       ========================================================================== */
+    .quiz-intro-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+    }
+
+    .intro-title {
+      font-size: 1.24rem;
+      font-weight: 900;
+      color: var(--text-main);
+      letter-spacing: -0.02em;
+    }
+
+    .intro-hint-box {
+      width: 100%;
+      max-width: 500px;
+      background: #eff6ff;
+      border: 1.5px solid var(--blue-border);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      text-align: left;
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: #1e3a8a;
+    }
+
+    .intro-hint-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      word-break: keep-all;
+    }
+
+    .hint-chip {
+      background: #ffffff;
+      border: 1px solid var(--blue-border);
+      color: var(--blue);
+      font-size: 0.74rem;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .intro-legend-card {
+      width: 100%;
+      max-width: 500px;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .intro-legend-canvas-wrap {
+      width: 100%;
+      height: 88px;
+    }
+
+    .intro-legend-caption {
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--text-sub);
+    }
+
+    .intro-rules-list {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--text-sub);
+    }
+
+    .rule-pill {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      white-space: nowrap;
+    }
+
+    .pw-box {
+      width: 100%;
+      max-width: 280px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .pw-input {
+      width: 100%;
+      height: 48px;
+      border-radius: var(--radius-md);
+      border: 2px solid var(--border-strong);
+      background: var(--bg-page);
+      text-align: center;
+      font-size: 1.35rem;
+      font-weight: 900;
+      letter-spacing: 0.28em;
+      color: var(--text-main);
+      outline: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .pw-input::placeholder {
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0;
+      color: #94a3b8;
+    }
+
+    .pw-input:focus {
+      border-color: var(--blue);
+      background: #ffffff;
+    }
+
+    .pw-input.is-error {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+      animation: pwShake 0.34s ease;
+    }
+
+    @keyframes pwShake {
+      0%, 100% { transform: translateX(0); }
+      20%      { transform: translateX(-8px); }
+      40%      { transform: translateX(8px); }
+      60%      { transform: translateX(-5px); }
+      80%      { transform: translateX(5px); }
+    }
+
+    .pw-error-msg {
+      min-height: 18px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--danger);
+      word-break: keep-all;
+    }
+
+    /* 퀴즈 진행 화면 */
+    .quiz-topbar {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 7px 12px;
+      box-shadow: var(--shadow);
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .quiz-topbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .quiz-topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .quiz-round-badge {
+      background: var(--text-main);
+      color: #ffffff;
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .quiz-timer-badge {
+      background: #eff6ff;
+      color: var(--blue);
+      border: 1px solid var(--blue-border);
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .quiz-dev-badge {
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--amber-soft);
+      color: #92400e;
+      border: 1px solid var(--amber-border);
+      white-space: nowrap;
+    }
+
+    .quiz-progress-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+
+    .quiz-progress-fill {
+      height: 100%;
+      width: 20%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #e11d48, #2563eb);
+      transition: width 0.25s ease;
+    }
+
+    .quiz-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      padding: 10px 12px;
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .quiz-canvas-wrap {
+      width: 100%;
+      height: clamp(190px, 34dvh, 250px);
+      border-radius: var(--radius-md);
+      background: #eef5fb;
+      border: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 1;
+      min-height: 150px;
+    }
+
+    .quiz-theme-pill {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      z-index: 4;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--purple-border);
+      color: var(--purple);
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .quiz-ref-pill {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      z-index: 4;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .quiz-hint-bar {
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 5px 8px;
+      text-align: center;
+      font-size: 0.73rem;
+      font-weight: 800;
+      color: var(--text-sub);
+      word-break: keep-all;
+      flex-shrink: 0;
+    }
+
+    .options-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+      flex-shrink: 0;
+    }
+
+    .options-title {
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--text-sub);
+    }
+
+    .options-gap-badge {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: var(--blue);
+      background: #eff6ff;
+      border: 1px solid var(--blue-border);
+      border-radius: 999px;
+      padding: 2px 8px;
+      white-space: nowrap;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 600px) {
+      .options-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .option-btn {
+      position: relative;
+      appearance: none;
+      border: 2px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      border-radius: var(--radius-md);
+      min-height: 46px;
+      padding: 6px 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 0.92rem;
+      font-weight: 900;
+      transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--blue);
+      background: #f8fbff;
+    }
+
+    .option-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .option-btn.selected {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+      color: #1e3a8a;
+    }
+
+    .option-btn.correct-answer {
+      border-color: var(--emerald);
+      background: #ecfdf5;
+      color: #065f46;
+    }
+
+    .option-btn.wrong-pick {
+      border-color: var(--crimson);
+      background: var(--danger-soft);
+      color: #9f1239;
+    }
+
+    .option-btn:disabled { cursor: default; }
+
+    .opt-num {
+      font-size: 0.76rem;
+      font-weight: 800;
+      opacity: 0.7;
+    }
+
+    .opt-tag {
+      position: absolute;
+      top: -8px;
+      right: 5px;
+      font-size: 0.62rem;
+      font-weight: 900;
+      padding: 1px 6px;
+      border-radius: 999px;
+      display: none;
+    }
+
+    .option-btn.correct-answer .opt-tag.tag-ok {
+      display: inline-block;
+      background: var(--emerald);
+      color: #ffffff;
+    }
+
+    .option-btn.wrong-pick .opt-tag.tag-pick {
+      display: inline-block;
+      background: var(--crimson);
+      color: #ffffff;
+    }
+
+    .quiz-feedback {
+      display: none;
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      font-size: 0.81rem;
+      font-weight: 800;
+      text-align: center;
+      word-break: keep-all;
+      flex-shrink: 0;
+    }
+
+    .quiz-feedback.visible { display: block; }
+    .quiz-feedback.is-ok    { background: #ecfdf5; border: 1.5px solid var(--emerald-border); color: #065f46; }
+    .quiz-feedback.is-wrong { background: var(--danger-soft); border: 1.5px solid var(--crimson-border); color: #9f1239; }
+
+    .primary-btn {
+      appearance: none;
+      border: none;
+      background: var(--text-main);
+      color: #ffffff;
+      font-size: 0.94rem;
+      font-weight: 800;
+      padding: 11px 16px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      width: 100%;
+      flex-shrink: 0;
+      transition: opacity 0.15s ease, transform 0.08s ease;
+    }
+
+    .primary-btn:disabled {
+      background: #cbd5e1;
+      color: #64748b;
+      cursor: not-allowed;
+    }
+
+    .primary-btn:not(:disabled):active { transform: scale(0.985); }
+    .primary-btn.emerald { background: var(--emerald); }
+    .primary-btn.blue    { background: var(--blue); box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25); }
+
+    .text-link-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .text-link-btn:hover { color: var(--text-sub); }
+
+    /* 결과 화면 */
+    .quiz-final {
+      display: none;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      padding: 18px 15px;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      text-align: center;
+    }
+
+    .quiz-final.visible { display: flex; }
+
+    .verify-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .attempt-badge {
+      font-size: 0.78rem;
+      font-weight: 900;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: var(--emerald);
+      border: 1.5px solid var(--emerald-border);
+    }
+
+    .attempt-badge.repeat {
+      background: var(--bg-subtle);
+      color: var(--text-sub);
+      border-color: var(--border-strong);
+    }
+
+    .kpi-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .kpi-tile {
+      background: var(--bg-page);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .kpi-tile.highlight {
+      background: #fffbeb;
+      border-color: var(--amber-border);
+    }
+
+    .kpi-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--text-sub);
+    }
+
+    .kpi-value {
+      font-size: 1.18rem;
+      font-weight: 900;
+      color: var(--text-main);
+    }
+
+    .kpi-tile.highlight .kpi-value { color: #b45309; }
+
+    .final-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    .final-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+
+    .final-table th, .final-table td {
+      padding: 7px 5px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .final-table th {
+      background: var(--bg-page);
+      font-weight: 800;
+      color: var(--text-sub);
+    }
+
+    .final-table tr:last-child td { border-bottom: none; }
+
+    .final-insight {
+      width: 100%;
+      background: #eff6ff;
+      border: 1px solid var(--blue-border);
+      border-radius: var(--radius-md);
+      padding: 10px 13px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      line-height: 1.5;
+      color: #1e3a8a;
+      text-align: left;
+      word-break: keep-all;
+    }
+
+    /* ==========================================================================
+       5. 탭 3: 3. 함수 그래프
+       ========================================================================== */
+    .graph-subtabs {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 7px 9px;
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .subtab-btn {
+      appearance: none;
+      border: 1.5px solid var(--border);
+      background: #eef2f7;
+      color: var(--text-sub);
+      font-size: 0.84rem;
+      font-weight: 800;
+      padding: 8px 5px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    @media (max-width: 520px) {
+      .subtab-btn { font-size: 0.72rem; padding: 8px 3px; }
+    }
+
+    .subtab-btn.active[data-step="0"] { background: var(--purple-soft); border-color: var(--purple); color: #5b21b6; }
+    .subtab-btn.active[data-step="1"] { background: var(--crimson-soft); border-color: var(--crimson); color: #be123c; }
+    .subtab-btn.active[data-step="2"] { background: var(--blue-soft); border-color: var(--blue); color: #1d4ed8; }
+
+    /* 간결한 함수 소개 카드 + 우측 상단 실시간 미리보기 위젯 */
+    .fn-intro-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      padding: 12px 14px;
+      display: grid;
+      grid-template-areas:
+        "head preview"
+        "desc preview";
+      grid-template-columns: 1fr 206px;
+      gap: 6px 14px;
+      align-items: start;
+    }
+
+    .fn-intro-head {
+      grid-area: head;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .fn-intro-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .fn-intro-title {
+      font-size: 1rem;
+      font-weight: 900;
+      color: var(--text-main);
+    }
+
+    .fn-ref-line {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .formula-badge {
+      display: inline-flex;
+      width: fit-content;
+      max-width: 100%;
+      background: var(--bg-page);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--text-main);
+      word-break: break-word;
+    }
+
+    .fn-intro-desc {
+      grid-area: desc;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-sub);
+      word-break: keep-all;
+      line-height: 1.48;
+    }
+
+    .fn-mini-preview {
+      grid-area: preview;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 206px;
+      justify-self: end;
+    }
+
+    .fn-mini-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .fn-mini-canvas-wrap {
+      width: 54px;
+      height: 54px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .fn-mini-burst-tag {
+      position: absolute;
+      bottom: 2px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid var(--crimson-border);
+      font-size: 0.56rem;
+      font-weight: 900;
+      padding: 0 4px;
+      border-radius: 999px;
+      white-space: nowrap;
+      display: none;
+    }
+
+    .fn-mini-burst-tag.visible { display: block; }
+
+    .fn-mini-readouts {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .fn-mini-state-pill {
+      display: inline-flex;
+      width: fit-content;
+      font-size: 0.62rem;
+      font-weight: 900;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: var(--emerald);
+      border: 1px solid var(--emerald-border);
+    }
+
+    .fn-mini-state-pill.is-low   { background: #eff6ff; color: var(--blue); border-color: var(--blue-border); }
+    .fn-mini-state-pill.is-high  { background: #fffbeb; color: var(--amber); border-color: var(--amber-border); }
+    .fn-mini-state-pill.is-burst { background: var(--danger-soft); color: var(--danger); border-color: var(--crimson-border); }
+
+    .fn-mini-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-sub);
+      gap: 3px;
+      white-space: nowrap;
+    }
+
+    .fn-mini-line-val {
+      font-weight: 900;
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .dir-arrow {
+      font-size: 0.65rem;
+      font-weight: 900;
+      color: var(--text-muted);
+      min-width: 10px;
+      text-align: center;
+    }
+
+    .dir-arrow.up   { color: var(--crimson); }
+    .dir-arrow.down { color: var(--amber); }
+    .dir-arrow.flat { color: var(--text-muted); }
+
+    .fn-mini-strip {
+      height: 20px;
+      border-radius: 6px;
+      background: #eef2f7;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.64rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 5px;
+    }
+
+    .fn-mini-strip.is-active {
+      background: #ffffff;
+      color: var(--text-main);
+      border-color: var(--border-strong);
+    }
+
+    .fn-mini-strip.is-surge {
+      background: #eff6ff;
+      color: var(--blue);
+      border-color: var(--blue-border);
+    }
+
+    @media (max-width: 559px) {
+      .fn-intro-card {
+        grid-template-areas:
+          "head preview"
+          "desc desc";
+        grid-template-columns: 1fr 158px;
+        gap: 8px 10px;
+        padding: 10px 11px;
+      }
+      .fn-mini-preview {
+        width: 158px;
+        padding: 6px 7px;
+        gap: 5px;
+      }
+      .fn-mini-top { gap: 5px; }
+      .fn-mini-canvas-wrap { width: 46px; height: 46px; }
+      .fn-mini-line { font-size: 0.63rem; }
+      .fn-mini-strip { font-size: 0.59rem; height: 19px; }
+      .formula-badge { font-size: 0.72rem; padding: 3px 7px; }
+    }
+
+    /* 메인 드래그 그래프 카드 */
+    .graph-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .fixed-status-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      height: 48px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .status-cell {
+      height: 48px;
+      border-radius: 10px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-cell.coord {
+      background: var(--text-main);
+      color: #ffffff;
+    }
+
+    .status-cell.zone {
+      background: #ecfdf5;
+      color: var(--emerald);
+      border: 1.5px solid var(--emerald-border);
+    }
+
+    .status-cell.zone.is-warn   { background: #fffbeb; color: #b45309; border-color: var(--amber-border); }
+    .status-cell.zone.is-purple { background: var(--purple-soft); color: #5b21b6; border-color: var(--purple-border); }
+    .status-cell.zone.is-blue   { background: #eff6ff; color: var(--blue); border-color: var(--blue-border); }
+    .status-cell.zone.is-danger { background: var(--danger-soft); color: var(--danger); border-color: var(--crimson-border); }
+
+    .inverse-toolbar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .inverse-toolbar.visible { display: flex; }
+
+    .inverse-legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--text-sub);
+      flex-wrap: wrap;
+    }
+
+    .inv-leg-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .leg-line {
+      width: 20px;
+      height: 3px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .graph-canvas-wrap {
+      width: 100%;
+      height: 340px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-page);
+      overflow: hidden;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .graph-canvas-wrap:active { cursor: grabbing; }
+
+    @media (max-width: 640px) {
+      .graph-canvas-wrap { height: 270px; }
+      .status-cell { font-size: 0.74rem; padding: 0 6px; }
+    }
+
+    .quiz-pin-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: #eff6ff;
+      border: 1px solid var(--blue-border);
+      border-radius: var(--radius-md);
+      padding: 7px 12px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #1e3a8a;
+    }
+
+    .quiz-pin-bar.visible { display: flex; }
+
+    .clear-pin-btn {
+      appearance: none;
+      border: 1px solid var(--blue-border);
+      background: #ffffff;
+      color: var(--blue);
+      font-size: 0.73rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .clear-pin-btn:hover { background: var(--blue-soft); }
+
+    .drag-hint {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="app">
+    <!-- 상단 헤더 -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9" fill="#fda4af" stroke="#ffffff" stroke-width="2" />
+            <circle cx="12" cy="12" r="3.8" fill="#be123c" opacity="0.7" />
+          </svg>
+        </div>
+        <h1 class="brand-title">적혈구 삼투 현상 모델링 시뮬레이터</h1>
+      </div>
+
+      <nav class="tab-nav" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="sim"><span class="lock-icon" aria-hidden="true">🔒</span>1. 시뮬레이션</button>
+        <button type="button" class="tab-btn" data-tab="quiz">2. 농도 추리 퀴즈</button>
+        <button type="button" class="tab-btn" data-tab="graph"><span class="lock-icon" aria-hidden="true">🔒</span>3. 함수 그래프</button>
+      </nav>
+    </header>
+
+    <!-- ======================================================================
+         탭 1: 1. 시뮬레이션 (은은한 작은 하늘색 물 알갱이 원)
+         ====================================================================== -->
+    <main class="tab-panel active" id="panelSim">
+      <section class="sim-top-grid">
+        <!-- 좌측: 적혈구 + 물 알갱이 관찰 창 -->
+        <div class="rbc-card">
+          <div class="water-legend-pill" id="waterLegendPill">
+            <span class="drop-dot" aria-hidden="true"></span>
+            <span id="waterLegendText">물 알갱이: 균형</span>
+          </div>
+
+          <div class="sim-conc-pill tabular" id="simConcPill">0.90%</div>
+
+          <div class="burst-overlay" id="burstOverlay">
+            <div class="burst-badge">터짐!</div>
+            <button type="button" class="restore-btn" id="restoreBtn">0.90%로 되돌리기</button>
+          </div>
+
+          <div class="rbc-canvas-wrap" id="simRbcWrap">
+            <canvas id="sim-rbc-canvas"></canvas>
+          </div>
+        </div>
+
+        <!-- 우측: 완전히 분리된 2개의 미니 그래프 카드 + 대칭 안내 -->
+        <div class="sim-right-col">
+          <div class="mini-graphs-grid">
+            <div class="mini-card">
+              <div class="mini-header">
+                <span class="mini-title" style="color: var(--purple);">
+                  <i class="dot-swatch" style="background: var(--purple);"></i>안정도 그래프 · 이차함수
+                </span>
+                <span class="mini-tag">1.80% 이후 0 고정</span>
+              </div>
+              <div class="mini-canvas-wrap" id="miniStabWrap">
+                <canvas id="sim-mini-stab-canvas"></canvas>
+              </div>
+            </div>
+
+            <div class="mini-card">
+              <div class="mini-header">
+                <span class="mini-title" style="color: var(--crimson);">
+                  <i class="dot-swatch" style="background: var(--crimson);"></i>부피비 그래프 · 유리함수
+                </span>
+                <span class="mini-tag" id="miniVolTag">가로 한계선 0.65</span>
+              </div>
+              <div class="mini-canvas-wrap" id="miniVolWrap">
+                <canvas id="sim-mini-vol-canvas"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="symmetry-note" id="symmetryNote">
+            좌우 대칭 이차함수 안정도 곡선과 비대칭 유리함수 부피비 곡선을 비교해 보세요.
+          </div>
+        </div>
+      </section>
+
+      <!-- 하단 3열 수치 카드 -->
+      <section class="metrics-row">
+        <div class="metric-card" id="cardStability">
+          <span class="metric-name"><i class="dot-swatch" style="background: var(--purple);"></i>안정도</span>
+          <span class="metric-val purple tabular" id="valStability">1.00</span>
+        </div>
+
+        <div class="metric-card" id="cardVolume">
+          <span class="metric-name"><i class="dot-swatch" style="background: var(--crimson);"></i>부피비</span>
+          <span class="metric-val crimson tabular" id="valVolume">1.00배</span>
+        </div>
+
+        <div class="metric-card is-normal" id="cardState">
+          <span class="metric-name">상태</span>
+          <span class="metric-val emerald" id="valState">정상 농도</span>
+        </div>
+      </section>
+
+      <!-- 하단 슬라이더 및 5개 빠른 이동 버튼 -->
+      <section class="control-card">
+        <div class="slider-header">
+          <span class="slider-label">용액 농도 조절 (초록 표시: 정상 범위 0.87~0.93%)</span>
+          <span class="slider-readout tabular" id="concReadout">0.90%</span>
+        </div>
+
+        <div class="slider-wrap">
+          <div class="slider-normal-tick" aria-hidden="true"></div>
+          <input type="range" id="concSlider" min="0.30" max="3.00" step="0.01" value="0.90" aria-label="용액 농도 조절" />
+        </div>
+
+        <div class="preset-row">
+          <button type="button" class="preset-btn p-red" data-conc="0.40">0.40%</button>
+          <button type="button" class="preset-btn p-blue" data-conc="0.60">0.60%</button>
+          <button type="button" class="preset-btn p-green" data-conc="0.90">0.90%</button>
+          <button type="button" class="preset-btn p-purple" data-conc="1.80">1.80%</button>
+          <button type="button" class="preset-btn p-amber" data-conc="3.00">3.00%</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ======================================================================
+         탭 2: 2. 농도 추리 퀴즈
+         ====================================================================== -->
+    <section class="tab-panel" id="panelQuiz">
+      <!-- 1) 시작 안내 및 4자리 비밀번호 화면 -->
+      <div class="quiz-intro-card" id="quiz-intro">
+        <h2 class="intro-title">적혈구 부피로 용액 농도 맞추기</h2>
+
+        <div class="intro-hint-box">
+          <div class="intro-hint-row">
+            <span class="hint-chip tabular">농도 &lt; 0.90%</span>
+            <span>→ 물이 들어와 커짐</span>
+          </div>
+          <div class="intro-hint-row">
+            <span class="hint-chip tabular">농도 &gt; 0.90%</span>
+            <span>→ 물이 빠져나가 작아짐</span>
+          </div>
+        </div>
+
+        <div class="intro-legend-card">
+          <div class="intro-legend-canvas-wrap" id="introLegendWrap">
+            <canvas id="intro-legend-canvas"></canvas>
+          </div>
+          <div class="intro-legend-caption">검은 실선: 0.90% 정상 크기 기준선 · 반투명 원: 맞혀야 할 적혈구</div>
+        </div>
+
+        <div class="intro-rules-list">
+          <span class="rule-pill">5문항 5지선다</span>
+          <span class="rule-pill">가까운 값을 고르면 누적 편차(%p)가 적음</span>
+          <span class="rule-pill">동점이면 소요 시간이 짧은 사람이 우승</span>
+        </div>
+
+        <div class="pw-box">
+          <input
+            type="password"
+            id="quizPwInput"
+            class="pw-input tabular"
+            inputmode="numeric"
+            maxlength="4"
+            autocomplete="off"
+            placeholder="시작 번호 4자리"
+            aria-label="시작 번호 4자리"
+          />
+          <div class="pw-error-msg" id="quizPwError"></div>
+        </div>
+
+        <button type="button" class="primary-btn emerald" id="quizStartBtn" style="max-width: 280px;">
+          퀴즈 시작하기
+        </button>
+      </div>
+
+      <!-- 2) 퀴즈 진행 화면 -->
+      <div class="quiz-topbar" id="quizTopbar">
+        <div class="quiz-topbar-row">
+          <div class="quiz-topbar-left">
+            <span class="quiz-round-badge tabular" id="quizRoundBadge">문항 1 / 5</span>
+            <span class="quiz-timer-badge tabular" id="quizTimerBadge">소요 시간 00:00</span>
+          </div>
+          <span class="quiz-dev-badge tabular" id="quizGapTopBadge">0.05%p 간격</span>
+        </div>
+        <div class="quiz-progress-track">
+          <div class="quiz-progress-fill" id="quizProgressFill"></div>
+        </div>
+      </div>
+
+      <div class="quiz-card" id="quiz-play">
+        <div class="quiz-canvas-wrap" id="quizCanvasWrap">
+          <span class="quiz-theme-pill" id="quizThemeBadge">매우 낮음</span>
+          <canvas id="quiz-rbc-canvas"></canvas>
+          <span class="quiz-ref-pill">검은 실선: 0.90% 기준</span>
+        </div>
+
+        <div class="quiz-hint-bar">
+          검은 선보다 큼: 0.90% 미만 &nbsp;|&nbsp; 검은 선보다 작음: 0.90% 초과
+        </div>
+
+        <div class="options-header">
+          <span class="options-title">알맞은 농도를 고르고 정답 확인을 눌러주세요</span>
+          <span class="options-gap-badge tabular" id="optionsDevBadge">누적 편차: 0.00%p</span>
+        </div>
+
+        <div class="options-grid" id="optionsGrid"></div>
+
+        <div class="quiz-feedback" id="quizFeedback"></div>
+
+        <button type="button" class="primary-btn blue" id="quizActionBtn" disabled>
+          정답 확인
+        </button>
+      </div>
+
+      <!-- 3) 결과 화면 -->
+      <div class="quiz-final" id="quiz-result">
+        <div class="verify-header">
+          <span class="attempt-badge tabular" id="finalAttemptBadge">1번째 도전 · 00:00 완료</span>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-tile">
+            <span class="kpi-label">맞힌 개수</span>
+            <span class="kpi-value tabular" id="finalCorrectCount">0 / 5</span>
+          </div>
+          <div class="kpi-tile highlight">
+            <span class="kpi-label">누적 편차</span>
+            <span class="kpi-value tabular" id="finalTotalDev">0.00%p</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">소요 시간</span>
+            <span class="kpi-value tabular" id="finalElapsed">0초</span>
+          </div>
+        </div>
+
+        <div class="final-table-wrap">
+          <table class="final-table">
+            <thead>
+              <tr>
+                <th>문항</th>
+                <th>내 선택</th>
+                <th>정답</th>
+                <th>편차</th>
+              </tr>
+            </thead>
+            <tbody id="finalTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="final-insight">
+          방금 적혈구 크기만 보고 농도를 추측한 과정이 바로 <strong>역함수</strong>예요! 농도가 높을수록 가로 한계선(0.65)에 가까워져 크기 차이가 거의 안 보이는데, 역함수 그래프에서 확인해 보세요.
+        </div>
+
+        <button type="button" class="primary-btn blue" id="goInverseBtn" style="max-width: 340px;">
+          역함수 그래프 보러가기 →
+        </button>
+
+        <button type="button" class="text-link-btn" id="quizRetryBtn">
+          다시 풀기
+        </button>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         탭 3: 3. 함수 그래프
+         ====================================================================== -->
+    <section class="tab-panel" id="panelGraph">
+      <div class="graph-subtabs">
+        <button type="button" class="subtab-btn active" data-step="0">① 안정도 (이차함수)</button>
+        <button type="button" class="subtab-btn" data-step="1">② 부피비 (유리함수)</button>
+        <button type="button" class="subtab-btn" data-step="2">③ 역함수 (부피비 → 농도)</button>
+      </div>
+
+      <!-- 간결한 함수 소개 카드 + 우측 상단 실시간 미리보기 위젯 -->
+      <div class="fn-intro-card" id="fn-intro-card">
+        <div class="fn-intro-head">
+          <div class="fn-intro-title-row">
+            <div class="fn-intro-title" id="fnTitle">① 안정도 (이차함수)</div>
+            <span class="fn-ref-line tabular" id="fnRefLine">기준점: (0.90, 1.00)</span>
+          </div>
+          <div class="formula-badge tabular" id="fnFormula">y = -100/81(x - 0.9)² + 1  (1.80% 이후 0 고정)</div>
+        </div>
+
+        <div class="fn-intro-desc" id="fnDesc"></div>
+
+        <div class="fn-mini-preview" aria-label="실시간 적혈구 및 좌표 변화">
+          <div class="fn-mini-top">
+            <div class="fn-mini-canvas-wrap" id="fnMiniRbcWrap">
+              <canvas id="fn-mini-rbc-canvas"></canvas>
+              <span class="fn-mini-burst-tag" id="fnMiniBurstTag">터짐!</span>
+            </div>
+
+            <div class="fn-mini-readouts">
+              <span class="fn-mini-state-pill" id="fnMiniStatePill">정상</span>
+              <div class="fn-mini-line">
+                <span id="fnMiniLabelX">x 농도</span>
+                <span class="fn-mini-line-val tabular">
+                  <span id="fnMiniValX">0.90%</span>
+                  <span class="dir-arrow flat" id="fnMiniArrowX">─</span>
+                </span>
+              </div>
+              <div class="fn-mini-line">
+                <span id="fnMiniLabelY">y 안정도</span>
+                <span class="fn-mini-line-val tabular">
+                  <span id="fnMiniValY">1.00</span>
+                  <span class="dir-arrow flat" id="fnMiniArrowY">─</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="fn-mini-strip" id="fnMiniStrip">점을 움직여 변화 보기</div>
+        </div>
+      </div>
+
+      <!-- 메인 드래그 그래프 카드 -->
+      <div class="graph-card">
+        <div class="fixed-status-bar">
+          <div class="status-cell coord tabular" id="graphCoordCell">(0.90%, 1.00)</div>
+          <div class="status-cell zone" id="graphZoneCell">정상 농도 (0.87~0.93%)</div>
+        </div>
+
+        <div class="inverse-toolbar" id="inverseToolbar">
+          <div class="inverse-legend">
+            <span class="inv-leg-item">
+              <i class="leg-line" style="background: #2563eb;"></i>역함수 (부피비 → 농도)
+            </span>
+            <span class="inv-leg-item" style="color: #94a3b8;">
+              <i class="leg-line" style="background: rgba(225, 29, 72, 0.22); height: 2px;"></i>원래 함수 (흐리게)
+            </span>
+          </div>
+        </div>
+
+        <div class="graph-canvas-wrap" id="graphCanvasWrap">
+          <canvas id="fn-main-canvas"></canvas>
+        </div>
+
+        <div class="quiz-pin-bar" id="quizPinBar">
+          <span id="quizPinText">5번 문항 비교 표시 중</span>
+          <button type="button" class="clear-pin-btn" id="clearPinBtn">퀴즈 표시 지우기</button>
+        </div>
+
+        <div class="drag-hint">그래프 위의 점을 마우스나 손가락으로 좌우로 끌어보세요!</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. 정확한 수학 모델
+       ========================================================================== */
+    function stab(x) {
+      return x > 1.8 ? 0 : Math.max(0, -(100 / 81) * Math.pow(x - 0.9, 2) + 1);
+    }
+
+    function vol(x) {
+      return 0.245 / (x - 0.2) + 0.65;
+    }
+
+    function volInv(v) {
+      return 0.245 / (v - 0.65) + 0.2;
+    }
+
+    /* ==========================================================================
+       2. Canvas devicePixelRatio 스케일링 & 알약 라벨 헬퍼
+       ========================================================================== */
+    function prepareCanvas(canvas, wrapper) {
+      if (!canvas || !wrapper) return null;
+      const rect = wrapper.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = Math.round(rect.width * dpr);
+      const targetH = Math.round(rect.height * dpr);
+
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w: rect.width, h: rect.height };
+    }
+
+    function drawPillLabel(ctx, text, x, y, options = {}) {
+      const {
+        color = '#0f172a',
+        bg = 'rgba(255, 255, 255, 0.92)',
+        border = null,
+        font = '800 10.5px sans-serif',
+        align = 'left',
+        baseline = 'middle',
+        padX = 5,
+        padY = 2.5,
+        radius = 4
+      } = options;
+
+      ctx.save();
+      ctx.font = font;
+      const textW = ctx.measureText(text).width;
+      const fontSize = parseFloat((font.match(/(\d+(?:\.\d+)?)px/) || [0, 10.5])[1]);
+      const boxW = textW + padX * 2;
+      const boxH = fontSize + padY * 2 + 1;
+
+      let bx = x;
+      if (align === 'center') bx = x - boxW / 2;
+      else if (align === 'right') bx = x - boxW;
+
+      let by = y;
+      if (baseline === 'middle') by = y - boxH / 2;
+      else if (baseline === 'bottom') by = y - boxH;
+
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(bx + radius, by);
+      ctx.lineTo(bx + boxW - radius, by);
+      ctx.quadraticCurveTo(bx + boxW, by, bx + boxW, by + radius);
+      ctx.lineTo(bx + boxW, by + boxH - radius);
+      ctx.quadraticCurveTo(bx + boxW, by + boxH, bx + boxW - radius, by + boxH);
+      ctx.lineTo(bx + radius, by + boxH);
+      ctx.quadraticCurveTo(bx, by + boxH, bx, by + boxH - radius);
+      ctx.lineTo(bx, by + radius);
+      ctx.quadraticCurveTo(bx, by, bx + radius, by);
+      ctx.closePath();
+      ctx.fill();
+
+      if (border) {
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx + boxW / 2, by + boxH / 2 + 0.5);
+      ctx.restore();
+    }
+
+    /* ==========================================================================
+       3. 공통 적혈구 2D 렌더러
+       ========================================================================== */
+    function traceCrenatedPath(ctx, r, volRatio, phase) {
+      if (volRatio >= 0.985) {
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        return;
+      }
+      const shrink = Math.min(1, (0.985 - volRatio) / 0.24);
+      const spikes = volRatio <= 0.82 ? 16 : 12;
+      const amp = shrink * r * 0.13;
+      const steps = 140;
+      for (let i = 0; i <= steps; i++) {
+        const th = (i / steps) * Math.PI * 2;
+        const scallop = (Math.sin(th * spikes + phase) - 1) * 0.5;
+        const curR = r + scallop * amp * 1.1;
+        const px = Math.cos(th) * curR;
+        const py = Math.sin(th) * curR;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    function drawRBC(ctx, cx, cy, baseR, volRatio, options = {}) {
+      const {
+        burst = false,
+        burstProgress = 1,
+        showRefRing = false,
+        refDashed = false,
+        refStroke = '#000000',
+        refLineWidth = 2.0,
+        alpha = 1.0,
+        ringBehind = true,
+        wobble = 0
+      } = options;
+
+      const drawRef = () => {
+        if (!showRefRing) return;
+        ctx.save();
+        if (refDashed) ctx.setLineDash([5, 5]);
+        else ctx.setLineDash([]);
+        ctx.strokeStyle = refStroke;
+        ctx.lineWidth = refLineWidth;
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      if (ringBehind) drawRef();
+
+      if (burst) {
+        const p = Math.max(0, Math.min(1, burstProgress));
+        const blastR = baseR * (1.16 + p * 0.44);
+        const shakeX = p < 0.35 ? Math.sin(p * 80) * 3 * (1 - p / 0.35) : 0;
+
+        ctx.save();
+        ctx.translate(cx + shakeX, cy);
+
+        const splashAlpha = Math.max(0.06, 0.24 * (1 - p * 0.55));
+        const sGrad = ctx.createRadialGradient(0, 0, baseR * 0.1, 0, 0, blastR);
+        sGrad.addColorStop(0, `rgba(251, 113, 133, ${splashAlpha})`);
+        sGrad.addColorStop(1, 'rgba(251, 113, 133, 0)');
+        ctx.fillStyle = sGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, blastR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.setLineDash([Math.max(3, baseR * 0.18), Math.max(3, baseR * 0.16)]);
+        ctx.strokeStyle = `rgba(220, 38, 38, ${0.8 - p * 0.25})`;
+        ctx.lineWidth = Math.max(1.4, baseR * 0.055);
+        ctx.beginPath();
+        ctx.arc(0, 0, baseR * (1.06 + p * 0.18), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        const fragCount = 8;
+        for (let i = 0; i < fragCount; i++) {
+          const ang = (i / fragCount) * Math.PI * 2 + 0.3;
+          const dist = baseR * (0.45 + p * 0.9);
+          const fx = Math.cos(ang) * dist;
+          const fy = Math.sin(ang) * dist;
+          const fSize = Math.max(2.2, baseR * (0.14 + (i % 2) * 0.04) * (1 - p * 0.25));
+
+          ctx.save();
+          ctx.translate(fx, fy);
+          ctx.rotate(ang + p * 1.4);
+          ctx.fillStyle = i % 2 === 0 ? '#e11d48' : '#fb7185';
+          ctx.globalAlpha = Math.max(0.35, 0.9 - p * 0.35);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, fSize, fSize * 0.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      } else {
+        const safeVol = Math.max(0.65, Math.min(1.75, volRatio));
+        const floatY = wobble !== 0 ? Math.sin(wobble * 1.6) * 1.0 : 0;
+        const cellR = baseR * Math.cbrt(safeVol);
+
+        ctx.save();
+        ctx.translate(cx, cy + floatY);
+        ctx.globalAlpha = alpha;
+
+        // Soft ambient shadow under cell
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.07)';
+        ctx.beginPath();
+        ctx.ellipse(0, cellR * 0.88, cellR * 0.72, cellR * 0.16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        const swell = safeVol > 1 ? Math.min(1, (safeVol - 1) / 0.63) : 0;
+        const grad = ctx.createRadialGradient(-cellR * 0.24, -cellR * 0.24, cellR * 0.08, 0, 0, cellR);
+        grad.addColorStop(0, swell > 0.25 ? '#fecdd3' : '#fb7185');
+        grad.addColorStop(0.65, '#e11d48');
+        grad.addColorStop(1, '#9f1239');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        traceCrenatedPath(ctx, cellR, safeVol, wobble * 0.4);
+        ctx.fill();
+
+        ctx.lineWidth = Math.max(1.2, Math.min(2.2, baseR * 0.052));
+        ctx.strokeStyle = safeVol < 0.985 ? '#881337' : '#9f1239';
+        ctx.stroke();
+
+        if (safeVol <= 1.25 && alpha > 0.82) {
+          const dimpleA = 0.4 * (1 - swell * 0.9);
+          if (dimpleA > 0.03) {
+            const dGrad = ctx.createRadialGradient(0, 0, cellR * 0.05, 0, 0, cellR * 0.5);
+            dGrad.addColorStop(0, `rgba(136, 19, 55, ${dimpleA})`);
+            dGrad.addColorStop(1, 'rgba(136, 19, 55, 0)');
+            ctx.fillStyle = dGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, cellR * 0.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.18 + swell * 0.2})`;
+        ctx.beginPath();
+        ctx.ellipse(-cellR * 0.28, -cellR * 0.3, cellR * 0.24, cellR * 0.12, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      if (!ringBehind) drawRef();
+    }
+
+    /* ==========================================================================
+       4. 은은하고 흐릿한 작은 하늘색 물 알갱이 (Plain Tiny Faint Circles ONLY)
+       ========================================================================== */
+    const waterParticles = [];
+
+    function getWaterMode(x) {
+      if (x < 0.45) return { mode: 'burst', inCount: 0, outCount: 16, speed: 0.46 };
+      if (x < 0.87) {
+        const t = (0.87 - x) / (0.87 - 0.45);
+        return { mode: 'in', inCount: 16, outCount: 2, speed: 0.34 + t * 0.22 };
+      }
+      if (x <= 0.93) {
+        return { mode: 'bal', inCount: 8, outCount: 8, speed: 0.24 };
+      }
+      const t = Math.min(1, (x - 0.93) / (3.00 - 0.93));
+      return { mode: 'out', inCount: 2, outCount: 16, speed: 0.32 + t * 0.18 };
+    }
+
+    function makeWaterParticle(dir, randomize = false) {
+      return {
+        dir, // 'in' | 'out' | 'scatter'
+        angle: Math.random() * Math.PI * 2,
+        progress: randomize ? Math.random() : 0,
+        r: 1.8 + Math.random() * 1.2,        // 엄격히 1.8px ~ 3.0px
+        peakAlpha: 0.18 + Math.random() * 0.14, // 엄격히 0.18 ~ 0.32
+        speedFactor: 0.8 + Math.random() * 0.4
+      };
+    }
+
+    function updateWaterParticles(cfg, dt) {
+      const targetIn = cfg.inCount;
+      const targetOut = cfg.outCount;
+      let curIn = 0;
+      let curOut = 0;
+
+      for (const p of waterParticles) {
+        if (cfg.mode === 'burst') p.dir = 'scatter';
+        else if (p.dir === 'scatter') p.dir = 'out';
+        if (p.dir === 'in') curIn++;
+        else curOut++;
+      }
+
+      while (curIn < targetIn) {
+        waterParticles.push(makeWaterParticle('in', true));
+        curIn++;
+      }
+      while (curOut < targetOut) {
+        waterParticles.push(makeWaterParticle(cfg.mode === 'burst' ? 'scatter' : 'out', true));
+        curOut++;
+      }
+
+      let trimIn = curIn - targetIn;
+      let trimOut = curOut - targetOut;
+      if (trimIn > 0 || trimOut > 0) {
+        for (let i = waterParticles.length - 1; i >= 0; i--) {
+          const p = waterParticles[i];
+          if (p.dir === 'in' && trimIn > 0) {
+            waterParticles.splice(i, 1);
+            trimIn--;
+          } else if ((p.dir === 'out' || p.dir === 'scatter') && trimOut > 0) {
+            waterParticles.splice(i, 1);
+            trimOut--;
+          }
+        }
+      }
+
+      for (const p of waterParticles) {
+        p.progress += dt * cfg.speed * p.speedFactor;
+        if (p.progress >= 1) {
+          p.progress = 0;
+          p.angle = Math.random() * Math.PI * 2;
+        }
+      }
+    }
+
+    function drawWaterDots(ctx, cx, cy, baseR, cellR) {
+      const outerR = baseR * 1.9;
+      const innerR = cellR * 0.86;
+
+      for (const p of waterParticles) {
+        const t = p.progress;
+        // 0 -> peakAlpha -> 0 부드러운 페이드
+        const alpha = Math.sin(t * Math.PI) * p.peakAlpha;
+        if (alpha <= 0.01) continue;
+
+        let dist = 0;
+        if (p.dir === 'in') {
+          dist = outerR + (innerR - outerR) * t;
+        } else if (p.dir === 'out') {
+          dist = innerR + (outerR - innerR) * t;
+        } else {
+          dist = baseR * 0.5 + (outerR * 1.08 - baseR * 0.5) * t;
+        }
+
+        const x = cx + Math.cos(p.angle) * dist;
+        const y = cy + Math.sin(p.angle) * dist;
+
+        ctx.fillStyle = `rgba(56, 189, 248, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    /* ==========================================================================
+       5. 토스트, 전역 상태 & 탭 전환
+       ========================================================================== */
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    const state = {
+      activeTab: 'sim',
+      tabsLocked: false,
+
+      targetConc: 0.90,
+      visualConc: 0.90,
+      isBurst: false,
+      burstStartTime: 0,
+      burstProgress: 0,
+      ambientTime: 0,
+      lastFrameTime: 0,
+
+      graphStep: 0,
+      graphX: [0.90, 0.90, 1.00],
+      prevGraphX: [0.90, 0.90, 1.00],
+      prevGraphY: [1.00, 1.00, 0.90],
+      hasDraggedStep: [false, false, false],
+      lastDirX: ['flat', 'flat', 'flat'],
+      lastDirY: ['flat', 'flat', 'flat'],
+      isDraggingGraph: false,
+      plotBounds: { padL: 46, plotW: 300, xMin: 0, xMax: 3.0 },
+
+      quizPinData: null
+    };
+
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const panels = {
+      sim: document.getElementById('panelSim'),
+      quiz: document.getElementById('panelQuiz'),
+      graph: document.getElementById('panelGraph')
+    };
+
+    function setTabsLocked(locked) {
+      state.tabsLocked = locked;
+      tabButtons.forEach((btn) => {
+        if (btn.dataset.tab !== 'quiz') btn.classList.toggle('locked', locked);
+      });
+      document.body.classList.toggle('quiz-active-lock', locked);
+    }
+
+    function drawAll() {
+      if (state.activeTab === 'sim') {
+        drawSimRBC(state.visualConc, state.ambientTime);
+        drawMiniStabilityGraph(state.visualConc);
+        drawMiniVolumeGraph(state.visualConc);
+      } else if (state.activeTab === 'quiz') {
+        if (quiz.screen === 'intro') drawIntroLegend();
+        else if (quiz.screen === 'play') drawQuizRBC();
+      } else if (state.activeTab === 'graph') {
+        drawInteractiveGraph();
+        drawFnMiniPreview();
+      }
+    }
+
+    function switchTab(tabName) {
+      if (state.tabsLocked && tabName !== 'quiz') {
+        showToast('퀴즈를 끝낸 뒤 이동할 수 있어요');
+        return;
+      }
+      state.activeTab = tabName;
+      tabButtons.forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tabName));
+      Object.keys(panels).forEach((key) => panels[key].classList.toggle('active', key === tabName));
+      state.lastFrameTime = performance.now();
+      requestAnimationFrame(() => drawAll());
+      setTimeout(() => drawAll(), 30);
+    }
+
+    tabButtons.forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+    /* ==========================================================================
+       6. 탭 1: 1. 시뮬레이션
+       ========================================================================== */
+    const waterLegendText = document.getElementById('waterLegendText');
+    const simConcPill = document.getElementById('simConcPill');
+    const burstOverlay = document.getElementById('burstOverlay');
+    const restoreBtn = document.getElementById('restoreBtn');
+    const miniVolTag = document.getElementById('miniVolTag');
+    const symmetryNote = document.getElementById('symmetryNote');
+
+    const cardStability = document.getElementById('cardStability');
+    const valStability = document.getElementById('valStability');
+    const cardVolume = document.getElementById('cardVolume');
+    const valVolume = document.getElementById('valVolume');
+    const cardState = document.getElementById('cardState');
+    const valState = document.getElementById('valState');
+
+    const concReadout = document.getElementById('concReadout');
+    const concSlider = document.getElementById('concSlider');
+    const presetBtns = document.querySelectorAll('.preset-btn');
+
+    const simRbcWrap = document.getElementById('simRbcWrap');
+    const simRbcCanvas = document.getElementById('sim-rbc-canvas');
+    const miniStabWrap = document.getElementById('miniStabWrap');
+    const miniStabCanvas = document.getElementById('sim-mini-stab-canvas');
+    const miniVolWrap = document.getElementById('miniVolWrap');
+    const miniVolCanvas = document.getElementById('sim-mini-vol-canvas');
+
+    function updateSimUI(x) {
+      const underLimit = x < 0.45;
+      if (underLimit && !state.isBurst) {
+        state.isBurst = true;
+        state.burstStartTime = performance.now();
+        state.burstProgress = 0;
+        burstOverlay.classList.add('visible');
+      } else if (!underLimit && state.isBurst) {
+        state.isBurst = false;
+        state.burstProgress = 0;
+        burstOverlay.classList.remove('visible');
+      }
+
+      simConcPill.textContent = `${x.toFixed(2)}%`;
+      concReadout.textContent = `${x.toFixed(2)}%`;
+
+      const pct = ((x - 0.30) / (3.00 - 0.30)) * 100;
+      concSlider.style.background = `linear-gradient(90deg, #0f172a 0%, #0f172a ${pct}%, #cbd5e1 ${pct}%, #cbd5e1 100%)`;
+
+      symmetryNote.className = 'symmetry-note';
+      if (underLimit) {
+        const sVal = stab(x).toFixed(2);
+        symmetryNote.classList.add('is-alert');
+        symmetryNote.textContent = `실제로는 터지지만 대칭 이차함수 안정도는 여전히 ${sVal} (0.45%에서 0.75)로 높게 나와요.`;
+      } else if (x > 1.30) {
+        symmetryNote.classList.add('is-warn');
+        symmetryNote.textContent = '안정도 그래프는 0.90% 기준으로 양쪽이 대칭이라 낮은 농도의 파열을 잘 반영하지 못해요.';
+      } else {
+        symmetryNote.textContent = '대칭 이차함수(안정도)는 0.45%에서 약 0.75, 0.40%에서 약 0.69로 실제 파열과 달라요.';
+      }
+
+      cardState.className = 'metric-card';
+      if (underLimit) {
+        waterLegendText.textContent = '물 알갱이: 퍼짐';
+        miniVolTag.textContent = '터짐!';
+        miniVolTag.classList.add('is-burst');
+
+        cardState.classList.add('is-danger');
+        valState.className = 'metric-val danger';
+        valState.textContent = '터짐! (0.45% 미만)';
+      } else if (x < 0.87) {
+        waterLegendText.textContent = '물 알갱이: 안으로';
+        miniVolTag.textContent = '가로 한계선 0.65';
+        miniVolTag.classList.remove('is-burst');
+
+        cardState.classList.add('is-low');
+        valState.className = 'metric-val blue';
+        valState.textContent = '농도 낮음 · 커짐';
+      } else if (x <= 0.93) {
+        waterLegendText.textContent = '물 알갱이: 균형';
+        miniVolTag.textContent = '가로 한계선 0.65';
+        miniVolTag.classList.remove('is-burst');
+
+        cardState.classList.add('is-normal');
+        valState.className = 'metric-val emerald';
+        valState.textContent = '정상 농도';
+      } else {
+        waterLegendText.textContent = '물 알갱이: 밖으로';
+        miniVolTag.textContent = '가로 한계선 0.65';
+        miniVolTag.classList.remove('is-burst');
+
+        cardState.classList.add('is-warn');
+        valState.className = 'metric-val amber';
+        valState.textContent = '농도 높음 · 작아짐';
+      }
+
+      valStability.textContent = stab(x).toFixed(2);
+      cardStability.classList.toggle('is-warn', underLimit || x >= 1.80);
+
+      cardVolume.classList.toggle('is-danger', underLimit);
+      if (underLimit) {
+        valVolume.className = 'metric-val danger';
+        valVolume.textContent = '터짐!';
+      } else {
+        valVolume.className = 'metric-val crimson tabular';
+        valVolume.textContent = `${vol(x).toFixed(2)}배`;
+      }
+    }
+
+    function setConc(val) {
+      const clamped = Math.max(0.30, Math.min(3.00, Number(val)));
+      state.targetConc = Number(clamped.toFixed(2));
+      concSlider.value = state.targetConc.toFixed(2);
+      updateSimUI(state.targetConc);
+    }
+
+    concSlider.addEventListener('input', (e) => setConc(e.target.value));
+    presetBtns.forEach((btn) => btn.addEventListener('click', () => setConc(parseFloat(btn.dataset.conc))));
+    restoreBtn.addEventListener('click', () => setConc(0.90));
+
+    function drawSimRBC(x, t) {
+      const info = prepareCanvas(simRbcCanvas, simRbcWrap);
+      if (!info) return;
+      const { ctx, w, h } = info;
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w / 2;
+      const cy = h / 2 - (state.isBurst ? 14 : 0);
+      const baseR = Math.min(w, h) * 0.24;
+      const vRatio = x < 0.45 ? 1.63 : vol(x);
+      const cellR = baseR * Math.cbrt(Math.max(0.65, Math.min(1.75, vRatio)));
+
+      // 적혈구 뒤쪽에 은은한 작은 하늘색 물 알갱이 원 그리기
+      drawWaterDots(ctx, cx, cy, baseR, cellR);
+
+      // 적혈구 본체 + 매우 옅은 기준 원
+      drawRBC(ctx, cx, cy, baseR, vRatio, {
+        burst: state.isBurst,
+        burstProgress: state.burstProgress,
+        showRefRing: true,
+        refDashed: true,
+        refStroke: 'rgba(15, 23, 42, 0.14)',
+        refLineWidth: 1.3,
+        alpha: state.isBurst ? 1 : 0.90,
+        ringBehind: true,
+        wobble: state.isBurst ? 0 : t
+      });
+    }
+
+    function drawMiniStabilityGraph(x) {
+      const info = prepareCanvas(miniStabCanvas, miniStabWrap);
+      if (!info) return;
+      const { ctx, w, h } = info;
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 10, padR = 10, padT = 10, padB = 12;
+      const pw = w - padL - padR;
+      const ph = h - padT - padB;
+      const tx = (v) => padL + (v / 3.0) * pw;
+      const ty = (v) => padT + ((1.14 - v) / (1.14 - (-0.08))) * ph;
+
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.09)';
+      ctx.fillRect(tx(0), padT, tx(0.45) - tx(0), ph);
+
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+      ctx.fillRect(tx(0.87), padT, Math.max(4, tx(0.93) - tx(0.87)), ph);
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, ty(0));
+      ctx.lineTo(w - padR, ty(0));
+      ctx.stroke();
+
+      ctx.strokeStyle = '#7c3aed';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let i = 0; i <= 80; i++) {
+        const vx = (i / 80) * 1.8;
+        const vy = stab(vx);
+        if (i === 0) ctx.moveTo(tx(vx), ty(vy));
+        else ctx.lineTo(tx(vx), ty(vy));
+      }
+      ctx.lineTo(tx(3.0), ty(0));
+      ctx.stroke();
+
+      const cy = stab(x);
+      ctx.fillStyle = 'rgba(124, 58, 237, 0.24)';
+      ctx.beginPath();
+      ctx.arc(tx(x), ty(cy), 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#7c3aed';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(tx(x), ty(cy), 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function drawMiniVolumeGraph(x) {
+      const info = prepareCanvas(miniVolCanvas, miniVolWrap);
+      if (!info) return;
+      const { ctx, w, h } = info;
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 10, padR = 10, padT = 10, padB = 12;
+      const pw = w - padL - padR;
+      const ph = h - padT - padB;
+      const tx = (v) => padL + (v / 3.0) * pw;
+      const ty = (v) => padT + ((1.78 - v) / (1.78 - 0.34)) * ph;
+
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.09)';
+      ctx.fillRect(tx(0), padT, tx(0.45) - tx(0), ph);
+
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+      ctx.fillRect(tx(0.87), padT, Math.max(4, tx(0.93) - tx(0.87)), ph);
+
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(padL, ty(0.65));
+      ctx.lineTo(w - padR, ty(0.65));
+      ctx.stroke();
+      ctx.restore();
+
+      drawPillLabel(ctx, 'y = 0.65', w - padR - 2, ty(0.65) + 4, {
+        align: 'right',
+        baseline: 'top',
+        font: '700 8.5px sans-serif',
+        color: '#475569',
+        bg: 'rgba(248, 250, 252, 0.90)',
+        padX: 3,
+        padY: 1
+      });
+
+      ctx.strokeStyle = '#e11d48';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let i = 0; i <= 90; i++) {
+        const vx = 0.45 + (i / 90) * (3.0 - 0.45);
+        const vy = vol(vx);
+        if (i === 0) ctx.moveTo(tx(vx), ty(vy));
+        else ctx.lineTo(tx(vx), ty(vy));
+      }
+      ctx.stroke();
+
+      if (x >= 0.45) {
+        const cy = vol(x);
+        ctx.fillStyle = 'rgba(225, 29, 72, 0.24)';
+        ctx.beginPath();
+        ctx.arc(tx(x), ty(cy), 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#e11d48';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(tx(x), ty(cy), 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.font = '800 9.5px sans-serif';
+        ctx.fillStyle = '#dc2626';
+        ctx.textAlign = 'left';
+        ctx.fillText('터짐!', tx(0.05), padT + 13);
+      }
+    }
+
+    /* ==========================================================================
+       7. 탭 2: 2. 농도 추리 퀴즈
+       ========================================================================== */
+    const QUIZ_PASS = ['1', '0', '4', '0'].join('');
+
+    const QUIZ_ROUNDS = [
+      { gapLabel: '0.05%p 간격',      hintTag: '매우 낮음',      options: [0.46, 0.51, 0.56, 0.61, 0.66], answer: 0.56 },
+      { gapLabel: '0.08%p 간격',      hintTag: '낮음',           options: [0.58, 0.66, 0.74, 0.82, 0.90], answer: 0.74 },
+      { gapLabel: '0.10~0.20%p 간격', hintTag: '정상 부근',      options: [0.68, 0.78, 0.90, 1.05, 1.25], answer: 1.05 },
+      { gapLabel: '0.20~0.35%p 간격', hintTag: '높음',           options: [1.00, 1.20, 1.45, 1.75, 2.10], answer: 1.45 },
+      { gapLabel: '0.35~0.45%p 간격', hintTag: '매우 높음 함정', options: [1.40, 1.75, 2.15, 2.55, 3.00], answer: 2.55 }
+    ];
+
+    const quiz = {
+      screen: 'intro', // intro | play | final
+      unlocked: false,
+      attemptCount: 0,
+      startTimeMs: 0,
+      elapsedSec: 0,
+      timerId: null,
+      idx: 0,
+      selectedVal: null,
+      submitted: false,
+      totalDev: 0,
+      correctCount: 0,
+      history: []
+    };
+
+    const quizIntroCard = document.getElementById('quiz-intro');
+    const introLegendWrap = document.getElementById('introLegendWrap');
+    const introLegendCanvas = document.getElementById('intro-legend-canvas');
+    const quizPwInput = document.getElementById('quizPwInput');
+    const quizPwError = document.getElementById('quizPwError');
+    const quizStartBtn = document.getElementById('quizStartBtn');
+
+    const quizTopbar = document.getElementById('quizTopbar');
+    const quizRoundBadge = document.getElementById('quizRoundBadge');
+    const quizTimerBadge = document.getElementById('quizTimerBadge');
+    const quizGapTopBadge = document.getElementById('quizGapTopBadge');
+    const quizProgressFill = document.getElementById('quizProgressFill');
+
+    const quizPlayCard = document.getElementById('quiz-play');
+    const quizThemeBadge = document.getElementById('quizThemeBadge');
+    const quizCanvasWrap = document.getElementById('quizCanvasWrap');
+    const quizCanvas = document.getElementById('quiz-rbc-canvas');
+    const optionsDevBadge = document.getElementById('optionsDevBadge');
+    const optionsGrid = document.getElementById('optionsGrid');
+    const quizFeedback = document.getElementById('quizFeedback');
+    const quizActionBtn = document.getElementById('quizActionBtn');
+
+    const quizFinalCard = document.getElementById('quiz-result');
+    const finalAttemptBadge = document.getElementById('finalAttemptBadge');
+    const finalCorrectCount = document.getElementById('finalCorrectCount');
+    const finalTotalDev = document.getElementById('finalTotalDev');
+    const finalElapsed = document.getElementById('finalElapsed');
+    const finalTableBody = document.getElementById('finalTableBody');
+    const goInverseBtn = document.getElementById('goInverseBtn');
+    const quizRetryBtn = document.getElementById('quizRetryBtn');
+
+    function drawIntroLegend() {
+      const info = prepareCanvas(introLegendCanvas, introLegendWrap);
+      if (!info) return;
+      const { ctx, w, h } = info;
+      ctx.clearRect(0, 0, w, h);
+
+      const baseR = Math.min(w * 0.12, h * 0.30);
+      const cy = h / 2 - 6;
+
+      const lx = w * 0.3;
+      drawRBC(ctx, lx, cy, baseR, vol(0.56), {
+        burst: false, showRefRing: true, refLineWidth: 2.0, alpha: 0.72, ringBehind: true, wobble: 0
+      });
+      ctx.font = '800 10.5px sans-serif';
+      ctx.fillStyle = '#2563eb';
+      ctx.textAlign = 'center';
+      ctx.fillText('커짐 (0.90% 미만)', lx, h - 4);
+
+      const rx = w * 0.7;
+      drawRBC(ctx, rx, cy, baseR, vol(2.10), {
+        burst: false, showRefRing: true, refLineWidth: 2.0, alpha: 0.72, ringBehind: true, wobble: 0
+      });
+      ctx.fillStyle = '#d97706';
+      ctx.fillText('작아짐 (0.90% 초과)', rx, h - 4);
+    }
+
+    function formatTimerMMSS(sec) {
+      const total = Math.floor(sec);
+      const mm = String(Math.floor(total / 60)).padStart(2, '0');
+      const ss = String(total % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
+    function stopQuizTimer() {
+      if (quiz.timerId) {
+        clearInterval(quiz.timerId);
+        quiz.timerId = null;
+      }
+    }
+
+    function startQuizTimer() {
+      stopQuizTimer();
+      quiz.startTimeMs = performance.now();
+      quiz.elapsedSec = 0;
+      quizTimerBadge.textContent = '소요 시간 00:00';
+      quiz.timerId = setInterval(() => {
+        quiz.elapsedSec = (performance.now() - quiz.startTimeMs) / 1000;
+        quizTimerBadge.textContent = `소요 시간 ${formatTimerMMSS(quiz.elapsedSec)}`;
+      }, 250);
+    }
+
+    function formatClockHM(date) {
+      return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function startQuizSession() {
+      quiz.screen = 'play';
+      quiz.attemptCount += 1;
+      quiz.idx = 0;
+      quiz.totalDev = 0;
+      quiz.correctCount = 0;
+      quiz.history = [];
+      quiz.selectedVal = null;
+      quiz.submitted = false;
+
+      setTabsLocked(true);
+      quizIntroCard.style.display = 'none';
+      quizFinalCard.classList.remove('visible');
+      quizTopbar.style.display = 'flex';
+      quizPlayCard.style.display = 'flex';
+
+      startQuizTimer();
+      renderQuizRound(0);
+    }
+
+    function validateAndStartQuiz() {
+      if (quiz.unlocked) {
+        startQuizSession();
+        return;
+      }
+      if (quizPwInput.value.trim() === QUIZ_PASS) {
+        quiz.unlocked = true;
+        quizPwError.textContent = '';
+        quizPwInput.classList.remove('is-error');
+        quizPwInput.blur();
+        startQuizSession();
+      } else {
+        quizPwError.textContent = '번호가 맞지 않아요. 다시 입력해 주세요.';
+        quizPwInput.classList.remove('is-error');
+        void quizPwInput.offsetWidth;
+        quizPwInput.classList.add('is-error');
+        quizPwInput.focus();
+      }
+    }
+
+    quizStartBtn.addEventListener('click', validateAndStartQuiz);
+    quizPwInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        validateAndStartQuiz();
+      }
+    });
+    quizPwInput.addEventListener('input', () => {
+      if (quizPwError.textContent) {
+        quizPwError.textContent = '';
+        quizPwInput.classList.remove('is-error');
+      }
+    });
+
+    function renderQuizRound(i) {
+      const r = QUIZ_ROUNDS[i];
+      quiz.idx = i;
+      quiz.selectedVal = null;
+      quiz.submitted = false;
+
+      quizRoundBadge.textContent = `문항 ${i + 1} / 5`;
+      quizThemeBadge.textContent = r.hintTag;
+      quizGapTopBadge.textContent = r.gapLabel;
+      optionsDevBadge.textContent = `누적 편차: ${quiz.totalDev.toFixed(2)}%p`;
+      quizProgressFill.style.width = `${((i + 1) / 5) * 100}%`;
+
+      quizFeedback.className = 'quiz-feedback';
+      quizFeedback.textContent = '';
+
+      quizActionBtn.textContent = '정답 확인';
+      quizActionBtn.className = 'primary-btn blue';
+      quizActionBtn.disabled = true;
+
+      optionsGrid.innerHTML = '';
+      r.options.forEach((optVal, optIdx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'option-btn';
+        btn.dataset.val = optVal.toFixed(2);
+        btn.innerHTML = `
+          <span class="opt-tag tag-ok">정답</span>
+          <span class="opt-tag tag-pick">내 선택</span>
+          <span class="opt-num">${optIdx + 1}.</span>
+          <span class="tabular">${optVal.toFixed(2)}%</span>
+        `;
+        btn.addEventListener('click', () => {
+          if (quiz.submitted) return;
+          quiz.selectedVal = optVal;
+          optionsGrid.querySelectorAll('.option-btn').forEach((b) => {
+            b.classList.toggle('selected', Number(b.dataset.val) === optVal);
+          });
+          quizActionBtn.disabled = false;
+        });
+        optionsGrid.appendChild(btn);
+      });
+
+      requestAnimationFrame(() => drawQuizRBC());
+      setTimeout(() => drawQuizRBC(), 30);
+    }
+
+    function submitCurrentRound() {
+      if (quiz.selectedVal === null || quiz.submitted) return;
+      quiz.submitted = true;
+
+      const r = QUIZ_ROUNDS[quiz.idx];
+      const guess = quiz.selectedVal;
+      const answer = r.answer;
+      const err = Number(Math.abs(guess - answer).toFixed(2));
+      const isCorrect = err === 0;
+
+      quiz.totalDev = Number((quiz.totalDev + err).toFixed(2));
+      if (isCorrect) quiz.correctCount += 1;
+
+      quiz.history.push({ num: quiz.idx + 1, guess, answer, err });
+      optionsDevBadge.textContent = `누적 편차: ${quiz.totalDev.toFixed(2)}%p`;
+
+      optionsGrid.querySelectorAll('.option-btn').forEach((btn) => {
+        btn.disabled = true;
+        btn.classList.remove('selected');
+        const v = Number(btn.dataset.val);
+        if (v === answer) btn.classList.add('correct-answer');
+        else if (v === guess && !isCorrect) btn.classList.add('wrong-pick');
+      });
+
+      const extraNote = quiz.idx === 4
+        ? ' 농도가 높을수록 가로 한계선(0.65) 근처라 크기 차이가 거의 비슷해 보여요!'
+        : '';
+
+      quizFeedback.className = `quiz-feedback visible ${isCorrect ? 'is-ok' : 'is-wrong'}`;
+      quizFeedback.textContent = isCorrect
+        ? `정답! ${answer.toFixed(2)}%${extraNote}`
+        : `아쉬워요 · 내 선택 ${guess.toFixed(2)}% / 정답 ${answer.toFixed(2)}% (편차 ${err.toFixed(2)}%p)${extraNote}`;
+
+      quizActionBtn.className = 'primary-btn emerald';
+      quizActionBtn.textContent = quiz.idx < 4 ? '다음 문제 →' : '결과 보기';
+      quizActionBtn.disabled = false;
+    }
+
+    function showQuizResults() {
+      stopQuizTimer();
+      quiz.elapsedSec = Math.round((performance.now() - quiz.startTimeMs) / 1000);
+      quiz.screen = 'final';
+      setTabsLocked(false);
+
+      quizTopbar.style.display = 'none';
+      quizPlayCard.style.display = 'none';
+      quizFinalCard.classList.add('visible');
+
+      finalAttemptBadge.textContent = `${quiz.attemptCount}번째 도전 · ${formatClockHM(new Date())} 완료`;
+      finalAttemptBadge.classList.toggle('repeat', quiz.attemptCount > 1);
+
+      finalCorrectCount.textContent = `${quiz.correctCount} / 5`;
+      finalTotalDev.textContent = `${quiz.totalDev.toFixed(2)}%p`;
+      finalElapsed.textContent = `${quiz.elapsedSec}초`;
+
+      finalTableBody.innerHTML = quiz.history.map((h) => `
+        <tr>
+          <td>${h.num}번</td>
+          <td class="tabular">${h.guess.toFixed(2)}%</td>
+          <td class="tabular" style="font-weight:800; color: var(--emerald);">${h.answer.toFixed(2)}%</td>
+          <td class="tabular" style="font-weight:800; color: ${h.err === 0 ? 'var(--emerald)' : 'var(--crimson)'};">${h.err.toFixed(2)}%p</td>
+        </tr>
+      `).join('');
+    }
+
+    quizActionBtn.addEventListener('click', () => {
+      if (!quiz.submitted) submitCurrentRound();
+      else if (quiz.idx < 4) renderQuizRound(quiz.idx + 1);
+      else showQuizResults();
+    });
+
+    function drawQuizRBC() {
+      if (quiz.screen !== 'play') return;
+      const info = prepareCanvas(quizCanvas, quizCanvasWrap);
+      if (!info) return;
+      const { ctx, w, h } = info;
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w / 2;
+      const cy = h / 2 - 4;
+      const baseR = Math.min(w, h) * 0.30;
+      const targetConc = QUIZ_ROUNDS[quiz.idx].answer;
+
+      // 완전 정지 + 반투명(0.72) 적혈구 뒤에 이어진 검은 실선 원(0.90% 기준)
+      drawRBC(ctx, cx, cy, baseR, vol(targetConc), {
+        burst: false,
+        showRefRing: true,
+        refDashed: false,
+        refStroke: '#000000',
+        refLineWidth: 2.2,
+        alpha: 0.72,
+        ringBehind: true,
+        wobble: 0
+      });
+    }
+
+    goInverseBtn.addEventListener('click', () => {
+      const q5 = quiz.history[4];
+      if (q5) {
+        state.quizPinData = { guessConc: q5.guess, answerConc: q5.answer };
+        const ansVol = Number(vol(q5.answer).toFixed(2));
+        state.graphX[2] = Math.max(0.73, Math.min(1.63, ansVol));
+        state.prevGraphX[2] = state.graphX[2];
+        state.prevGraphY[2] = q5.answer;
+        state.hasDraggedStep[2] = true;
+      }
+      setGraphStep(2);
+      switchTab('graph');
+    });
+
+    quizRetryBtn.addEventListener('click', startQuizSession);
+
+    /* ==========================================================================
+       8. 탭 3: 3. 함수 그래프
+       ========================================================================== */
+    const GRAPH_META = [
+      {
+        title: '① 안정도 (이차함수)',
+        ref: '기준점: (0.90, 1.00) · (1.80, 0.00)',
+        formula: 'y = -100/81(x - 0.9)² + 1  (1.80% 이후 0 고정)',
+        lines: [
+          '정상 농도(0.90%)에서 가장 안정적이에요.',
+          '양쪽이 똑같이 줄어드는 모양이라, 0.45% 아래에서 터지는 건 보여주기 어려워요.'
+        ],
+        labelX: 'x 농도',
+        labelY: 'y 안정도',
+        minX: 0,
+        maxX: 3.0
+      },
+      {
+        title: '② 부피비 (유리함수)',
+        ref: '기준점: (0.45, 1.63) · (0.90, 1.00)',
+        formula: 'y = 0.245/(x - 0.2) + 0.65  (x ≥ 0.45)',
+        lines: [
+          '농도가 낮아지면 빠르게 커지다 터지고,',
+          '농도가 높아지면 가로 한계선(0.65) 근처에서 더는 안 줄어요.'
+        ],
+        labelX: 'x 농도',
+        labelY: 'y 부피비',
+        minX: 0.45,
+        maxX: 3.0
+      },
+      {
+        title: '③ 역함수 (부피비 → 농도)',
+        ref: '교점: (0.97, 0.97) · 끝점: (1.63, 0.45)',
+        formula: 'y = 0.245/(x - 0.65) + 0.2  (0.65 < x ≤ 1.63)',
+        lines: [
+          '적혈구 부피비만 보고 원래 용액 농도를 거꾸로 찾아주는 그래프예요.',
+          '세로 한계선(0.65) 근처에서는 조금만 달라져도 농도가 크게 변해요.'
+        ],
+        labelX: 'x 부피비',
+        labelY: 'y 농도',
+        minX: 0.73,
+        maxX: 1.63
+      }
+    ];
+
+    const subtabBtns = document.querySelectorAll('.subtab-btn');
+    const fnTitle = document.getElementById('fnTitle');
+    const fnRefLine = document.getElementById('fnRefLine');
+    const fnFormula = document.getElementById('fnFormula');
+    const fnDesc = document.getElementById('fnDesc');
+
+    const fnMiniRbcWrap = document.getElementById('fnMiniRbcWrap');
+    const fnMiniRbcCanvas = document.getElementById('fn-mini-rbc-canvas');
+    const fnMiniBurstTag = document.getElementById('fnMiniBurstTag');
+    const fnMiniStatePill = document.getElementById('fnMiniStatePill');
+    const fnMiniLabelX = document.getElementById('fnMiniLabelX');
+    const fnMiniLabelY = document.getElementById('fnMiniLabelY');
+    const fnMiniValX = document.getElementById('fnMiniValX');
+    const fnMiniValY = document.getElementById('fnMiniValY');
+    const fnMiniArrowX = document.getElementById('fnMiniArrowX');
+    const fnMiniArrowY = document.getElementById('fnMiniArrowY');
+    const fnMiniStrip = document.getElementById('fnMiniStrip');
+
+    const graphCoordCell = document.getElementById('graphCoordCell');
+    const graphZoneCell = document.getElementById('graphZoneCell');
+    const inverseToolbar = document.getElementById('inverseToolbar');
+    const graphCanvasWrap = document.getElementById('graphCanvasWrap');
+    const graphCanvas = document.getElementById('fn-main-canvas');
+    const quizPinBar = document.getElementById('quizPinBar');
+    const quizPinText = document.getElementById('quizPinText');
+    const clearPinBtn = document.getElementById('clearPinBtn');
+
+    clearPinBtn.addEventListener('click', () => {
+      state.quizPinData = null;
+      quizPinBar.classList.remove('visible');
+      drawInteractiveGraph();
+    });
+
+    function setArrowSpan(el, dir) {
+      el.className = `dir-arrow ${dir}`;
+      el.textContent = dir === 'up' ? '▲' : (dir === 'down' ? '▼' : '─');
+    }
+
+    function updateFnMiniPreview(s, x, y) {
+      const meta = GRAPH_META[s];
+      fnMiniLabelX.textContent = meta.labelX;
+      fnMiniLabelY.textContent = meta.labelY;
+
+      if (s === 0) {
+        fnMiniValX.textContent = `${x.toFixed(2)}%`;
+        fnMiniValY.textContent = `${y.toFixed(2)}`;
+      } else if (s === 1) {
+        fnMiniValX.textContent = `${x.toFixed(2)}%`;
+        fnMiniValY.textContent = `${y.toFixed(2)}배`;
+      } else {
+        fnMiniValX.textContent = `${x.toFixed(2)}배`;
+        fnMiniValY.textContent = `${y.toFixed(2)}%`;
+      }
+
+      const isBurst = s === 0 && x < 0.45;
+      fnMiniBurstTag.classList.toggle('visible', isBurst);
+      fnMiniStatePill.className = 'fn-mini-state-pill';
+
+      const conc = s === 2 ? y : x;
+      if (isBurst) {
+        fnMiniStatePill.classList.add('is-burst');
+        fnMiniStatePill.textContent = '터짐!';
+      } else if (conc < 0.87) {
+        fnMiniStatePill.classList.add('is-low');
+        fnMiniStatePill.textContent = '커짐';
+      } else if (conc <= 0.93) {
+        fnMiniStatePill.textContent = '정상';
+      } else {
+        fnMiniStatePill.classList.add('is-high');
+        fnMiniStatePill.textContent = '작아짐';
+      }
+
+      setArrowSpan(fnMiniArrowX, state.lastDirX[s]);
+      setArrowSpan(fnMiniArrowY, state.lastDirY[s]);
+
+      if (!state.hasDraggedStep[s]) {
+        fnMiniStrip.className = 'fn-mini-strip';
+        fnMiniStrip.textContent = '점을 움직여 변화 보기';
+      } else {
+        const dxTxt = state.lastDirX[s] === 'up' ? 'x ▲ 증가' : (state.lastDirX[s] === 'down' ? 'x ▼ 감소' : 'x ─ 유지');
+        let dyTxt = state.lastDirY[s] === 'up' ? 'y ▲ 증가' : (state.lastDirY[s] === 'down' ? 'y ▼ 감소' : 'y ─ 유지');
+        if (s === 0 && x > 1.8) dyTxt = 'y ─ 0 고정';
+        if (s === 2 && x < 0.85 && state.lastDirY[s] === 'up') dyTxt = 'y ▲ 급증!';
+
+        fnMiniStrip.className = (s === 2 && x < 0.85) ? 'fn-mini-strip is-surge' : 'fn-mini-strip is-active';
+        fnMiniStrip.textContent = `${dxTxt} → ${dyTxt}`;
+      }
+
+      drawFnMiniPreview();
+    }
+
+    function drawFnMiniPreview() {
+      const info = prepareCanvas(fnMiniRbcCanvas, fnMiniRbcWrap);
+      if (!info) return;
+      const { ctx, w, h } = info;
+      ctx.clearRect(0, 0, w, h);
+
+      const s = state.graphStep;
+      const x = state.graphX[s];
+      const cx = w / 2;
+      const cy = h / 2 - (s === 0 && x < 0.45 ? 4 : 0);
+      const baseR = Math.min(w, h) * 0.28;
+
+      if (s === 0) {
+        const burst = x < 0.45;
+        drawRBC(ctx, cx, cy, baseR, burst ? 1.63 : vol(x), {
+          burst, burstProgress: 0.72, showRefRing: true, refLineWidth: 1.2, alpha: 0.88, ringBehind: true, wobble: 0
+        });
+      } else if (s === 1) {
+        drawRBC(ctx, cx, cy, baseR, vol(x), {
+          burst: false, showRefRing: true, refLineWidth: 1.2, alpha: 0.88, ringBehind: true, wobble: 0
+        });
+      } else {
+        drawRBC(ctx, cx, cy, baseR, x, {
+          burst: false, showRefRing: true, refLineWidth: 1.2, alpha: 0.88, ringBehind: true, wobble: 0
+        });
+      }
+    }
+
+    function updateGraphStatusBar() {
+      const s = state.graphStep;
+      const x = state.graphX[s];
+      graphZoneCell.className = 'status-cell zone';
+      let y = 0;
+
+      if (s === 0) {
+        y = stab(x);
+        graphCoordCell.textContent = `(${x.toFixed(2)}%, ${y.toFixed(2)})`;
+        if (x < 0.45) {
+          graphZoneCell.classList.add('is-danger');
+          graphZoneCell.textContent = '터짐! (0.45% 미만)';
+        } else if (x < 0.87) {
+          graphZoneCell.classList.add('is-blue');
+          graphZoneCell.textContent = '농도 낮음 (커짐)';
+        } else if (x <= 0.93) {
+          graphZoneCell.textContent = '정상 농도 (0.90%)';
+        } else if (x <= 1.80) {
+          graphZoneCell.classList.add('is-warn');
+          graphZoneCell.textContent = '농도 높음 (작아짐)';
+        } else {
+          graphZoneCell.classList.add('is-purple');
+          graphZoneCell.textContent = '1.80% 이후 0 고정';
+        }
+      } else if (s === 1) {
+        y = vol(x);
+        graphCoordCell.textContent = `(${x.toFixed(2)}%, ${y.toFixed(2)}배)`;
+        if (x <= 0.45) {
+          graphZoneCell.classList.add('is-danger');
+          graphZoneCell.textContent = '터짐! 경계 (0.45%)';
+        } else if (x < 0.87) {
+          graphZoneCell.classList.add('is-blue');
+          graphZoneCell.textContent = '농도 낮음 (커짐)';
+        } else if (x <= 0.93) {
+          graphZoneCell.textContent = '정상 농도 (0.90%)';
+        } else {
+          graphZoneCell.classList.add('is-warn');
+          graphZoneCell.textContent = '농도 높음 (작아짐)';
+        }
+      } else {
+        y = volInv(x);
+        graphCoordCell.textContent = `(${x.toFixed(2)}배, ${y.toFixed(2)}%)`;
+        if (x > 1.016) {
+          graphZoneCell.classList.add('is-blue');
+          graphZoneCell.textContent = '농도 낮음 (커짐)';
+        } else if (x >= 0.986) {
+          graphZoneCell.textContent = '정상 농도 (0.90%)';
+        } else if (x >= 0.85) {
+          graphZoneCell.classList.add('is-warn');
+          graphZoneCell.textContent = '농도 높음 (작아짐)';
+        } else {
+          graphZoneCell.classList.add('is-danger');
+          graphZoneCell.textContent = '세로 한계선 근처';
+        }
+      }
+
+      updateFnMiniPreview(s, x, y);
+    }
+
+    function setGraphStep(step) {
+      state.graphStep = step;
+      subtabBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.step) === step));
+      inverseToolbar.classList.toggle('visible', step === 2);
+
+      if (step === 2 && state.quizPinData) {
+        const { guessConc, answerConc } = state.quizPinData;
+        quizPinText.textContent = `5번 문항 · 정답 ${answerConc.toFixed(2)}% / 내 선택 ${guessConc.toFixed(2)}%`;
+        quizPinBar.classList.add('visible');
+      } else {
+        quizPinBar.classList.remove('visible');
+      }
+
+      const meta = GRAPH_META[step];
+      fnTitle.textContent = meta.title;
+      fnRefLine.textContent = meta.ref;
+      fnFormula.textContent = meta.formula;
+      fnDesc.innerHTML = meta.lines.map((line) => `<div>${line}</div>`).join('');
+
+      updateGraphStatusBar();
+      requestAnimationFrame(() => {
+        drawInteractiveGraph();
+        drawFnMiniPreview();
+      });
+      setTimeout(() => {
+        drawInteractiveGraph();
+        drawFnMiniPreview();
+      }, 30);
+    }
+
+    subtabBtns.forEach((b) => b.addEventListener('click', () => setGraphStep(Number(b.dataset.step))));
+
+    function handleGraphPointer(e) {
+      const rect = graphCanvasWrap.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const { padL, plotW, xMin, xMax } = state.plotBounds;
+      const ratio = Math.max(0, Math.min(1, (px - padL) / plotW));
+      let rawX = xMin + ratio * (xMax - xMin);
+
+      const s = state.graphStep;
+      const meta = GRAPH_META[s];
+      rawX = Math.max(meta.minX, Math.min(meta.maxX, rawX));
+
+      if ((s === 0 || s === 1) && Math.abs(rawX - 0.90) < 0.03) rawX = 0.90;
+      if (s === 2 && Math.abs(rawX - 0.97) < 0.02) rawX = 0.97;
+
+      const newX = Number(rawX.toFixed(2));
+      const newY = s === 0 ? stab(newX) : (s === 1 ? vol(newX) : volInv(newX));
+
+      const diffX = newX - state.prevGraphX[s];
+      const diffY = newY - state.prevGraphY[s];
+
+      if (Math.abs(diffX) > 0.002) {
+        state.hasDraggedStep[s] = true;
+        state.lastDirX[s] = diffX > 0 ? 'up' : 'down';
+        state.lastDirY[s] = Math.abs(diffY) > 0.002 ? (diffY > 0 ? 'up' : 'down') : 'flat';
+        state.prevGraphX[s] = newX;
+        state.prevGraphY[s] = newY;
+      }
+
+      state.graphX[s] = newX;
+      updateGraphStatusBar();
+      drawInteractiveGraph();
+    }
+
+    graphCanvasWrap.addEventListener('pointerdown', (e) => {
+      state.isDraggingGraph = true;
+      if (graphCanvasWrap.setPointerCapture) graphCanvasWrap.setPointerCapture(e.pointerId);
+      handleGraphPointer(e);
+    });
+    graphCanvasWrap.addEventListener('pointermove', (e) => {
+      if (!state.isDraggingGraph) return;
+      handleGraphPointer(e);
+    });
+    graphCanvasWrap.addEventListener('pointerup', () => { state.isDraggingGraph = false; });
+    graphCanvasWrap.addEventListener('pointercancel', () => { state.isDraggingGraph = false; });
+
+    function drawInteractiveGraph() {
+      const info = prepareCanvas(graphCanvas, graphCanvasWrap);
+      if (!info) return;
+      const { ctx, w, h } = info;
+      ctx.clearRect(0, 0, w, h);
+
+      const s = state.graphStep;
+      const curX = state.graphX[s];
+
+      function drawAxes(padL, padT, plotW, plotH, xLabel, yLabel) {
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(padL, padT);
+        ctx.lineTo(padL, padT + plotH);
+        ctx.lineTo(padL + plotW, padT + plotH);
+        ctx.stroke();
+
+        ctx.font = '800 11px sans-serif';
+        ctx.fillStyle = '#334155';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillText(xLabel, padL + plotW, padT + plotH + 8);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(yLabel, padL, padT - 6);
+      }
+
+      function drawHandle(px, py, color) {
+        ctx.fillStyle = color === '#7c3aed'
+          ? 'rgba(124, 58, 237, 0.22)'
+          : (color === '#e11d48' ? 'rgba(225, 29, 72, 0.22)' : 'rgba(37, 99, 235, 0.22)');
+        ctx.beginPath();
+        ctx.arc(px, py, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = color;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(px, py, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      if (s === 0) {
+        /* ① 안정도 (이차함수) */
+        const padL = 40, padR = 22, padT = 26, padB = 32;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+        const xMin = 0, xMax = 3.0, yMin = -0.08, yMax = 1.18;
+        state.plotBounds = { padL, plotW, xMin, xMax };
+        const tx = (v) => padL + ((v - xMin) / (xMax - xMin)) * plotW;
+        const ty = (v) => padT + ((yMax - v) / (yMax - yMin)) * plotH;
+
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.08)';
+        ctx.fillRect(tx(0), padT, tx(0.45) - tx(0), plotH);
+        drawPillLabel(ctx, '터짐!', tx(0.225), padT + 14, { align: 'center', color: '#dc2626', bg: 'rgba(255,241,242,0.88)', font: '800 10px sans-serif' });
+
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+        ctx.fillRect(tx(0.87), padT, Math.max(4, tx(0.93) - tx(0.87)), plotH);
+        drawPillLabel(ctx, '정상', tx(0.90), padT + 14, { align: 'center', color: '#059669', bg: 'rgba(236,253,245,0.92)', font: '800 10px sans-serif' });
+
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = 'rgba(124, 58, 237, 0.35)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(tx(0.45), ty(0.75));
+        ctx.lineTo(tx(1.35), ty(0.75));
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(padL, ty(0));
+        ctx.lineTo(padL + plotW, ty(0));
+        ctx.stroke();
+
+        drawAxes(padL, padT, plotW, plotH, '농도 (%)', '안정도');
+
+        ctx.strokeStyle = '#7c3aed';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        for (let i = 0; i <= 120; i++) {
+          const vx = (i / 120) * 1.8;
+          const vy = stab(vx);
+          if (i === 0) ctx.moveTo(tx(vx), ty(vy));
+          else ctx.lineTo(tx(vx), ty(vy));
+        }
+        ctx.lineTo(tx(3.0), ty(0));
+        ctx.stroke();
+
+        ctx.fillStyle = '#059669';
+        ctx.beginPath(); ctx.arc(tx(0.90), ty(1.00), 4.6, 0, Math.PI * 2); ctx.fill();
+        drawPillLabel(ctx, '(0.90, 1.00)', tx(0.90) + 10, ty(1.00) - 8, { color: '#059669', align: 'left', baseline: 'bottom' });
+
+        ctx.fillStyle = '#7c3aed';
+        ctx.beginPath(); ctx.arc(tx(0.45), ty(0.75), 3.8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(tx(1.35), ty(0.75), 3.8, 0, Math.PI * 2); ctx.fill();
+
+        ctx.beginPath(); ctx.arc(tx(1.80), ty(0.00), 4.6, 0, Math.PI * 2); ctx.fill();
+        drawPillLabel(ctx, '(1.80, 0.00)', tx(1.80), ty(0.00) - 12, { color: '#5b21b6', align: 'center', baseline: 'bottom' });
+
+        drawHandle(tx(curX), ty(stab(curX)), '#7c3aed');
+
+      } else if (s === 1) {
+        /* ② 부피비 (유리함수) — 검은 (0.97, 0.97) 점 없음, y=0.65 라벨은 점선 아래 */
+        const padL = 40, padR = 22, padT = 26, padB = 32;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+        const xMin = 0, xMax = 3.0, yMin = 0.36, yMax = 1.82;
+        state.plotBounds = { padL, plotW, xMin, xMax };
+        const tx = (v) => padL + ((v - xMin) / (xMax - xMin)) * plotW;
+        const ty = (v) => padT + ((yMax - v) / (yMax - yMin)) * plotH;
+
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.08)';
+        ctx.fillRect(tx(0), padT, tx(0.45) - tx(0), plotH);
+        drawPillLabel(ctx, '터짐!', tx(0.225), padT + 14, { align: 'center', color: '#dc2626', bg: 'rgba(255,241,242,0.88)', font: '800 10px sans-serif' });
+
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+        ctx.fillRect(tx(0.87), padT, Math.max(4, tx(0.93) - tx(0.87)), plotH);
+        drawPillLabel(ctx, '정상', tx(0.90), padT + 14, { align: 'center', color: '#059669', bg: 'rgba(236,253,245,0.92)', font: '800 10px sans-serif' });
+
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(padL, ty(0.65));
+        ctx.lineTo(padL + plotW, ty(0.65));
+        ctx.stroke();
+        ctx.restore();
+
+        drawAxes(padL, padT, plotW, plotH, '농도 (%)', '부피비');
+
+        drawPillLabel(ctx, '가로 한계선 y = 0.65', padL + plotW - 8, ty(0.65) + 12, {
+          align: 'right',
+          baseline: 'top',
+          color: '#334155',
+          bg: 'rgba(255, 255, 255, 0.92)',
+          border: '#e2e8f0',
+          font: '800 10.5px sans-serif'
+        });
+
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        for (let i = 0; i <= 140; i++) {
+          const vx = 0.45 + (i / 140) * (3.0 - 0.45);
+          const vy = vol(vx);
+          if (i === 0) ctx.moveTo(tx(vx), ty(vy));
+          else ctx.lineTo(tx(vx), ty(vy));
+        }
+        ctx.stroke();
+
+        // ONLY (0.45, 1.63) crimson & (0.90, 1.00) green
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath(); ctx.arc(tx(0.45), ty(1.63), 4.8, 0, Math.PI * 2); ctx.fill();
+        drawPillLabel(ctx, '(0.45, 1.63)', tx(0.45) + 9, ty(1.63), { color: '#e11d48', align: 'left', baseline: 'middle' });
+
+        ctx.fillStyle = '#059669';
+        ctx.beginPath(); ctx.arc(tx(0.90), ty(1.00), 4.8, 0, Math.PI * 2); ctx.fill();
+        drawPillLabel(ctx, '(0.90, 1.00)', tx(0.90) + 10, ty(1.00) - 10, { color: '#059669', align: 'left', baseline: 'bottom' });
+
+        drawHandle(tx(curX), ty(vol(curX)), '#e11d48');
+
+      } else {
+        /* ③ 역함수 (부피비 → 농도) */
+        const padL = 44, padR = 22, padT = 26, padB = 32;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+        const xMin = 0.35, xMax = 1.78, yMin = 0.30, yMax = 3.15;
+        state.plotBounds = { padL, plotW, xMin, xMax };
+        const tx = (v) => padL + ((v - xMin) / (xMax - xMin)) * plotW;
+        const ty = (v) => padT + ((yMax - v) / (yMax - yMin)) * plotH;
+
+        drawAxes(padL, padT, plotW, plotH, '부피비', '농도 (%)');
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padL, padT, plotW, plotH);
+        ctx.clip();
+
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(tx(0.35), ty(0.35));
+        ctx.lineTo(tx(1.78), ty(1.78));
+        ctx.stroke();
+        drawPillLabel(ctx, 'y = x', tx(1.66), ty(1.66) - 14, { color: '#64748b', align: 'center', font: '700 10px sans-serif' });
+
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = 'rgba(225, 29, 72, 0.16)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(padL, ty(0.65));
+        ctx.lineTo(padL + plotW, ty(0.65));
+        ctx.stroke();
+
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = 'rgba(37, 99, 235, 0.78)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(tx(0.65), padT);
+        ctx.lineTo(tx(0.65), padT + plotH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        drawPillLabel(ctx, '세로 한계선 x = 0.65', tx(0.65) + 8, padT + 14, {
+          align: 'left',
+          baseline: 'middle',
+          color: '#2563eb',
+          bg: 'rgba(255, 255, 255, 0.92)',
+          border: '#bfdbfe',
+          font: '800 10px sans-serif'
+        });
+
+        ctx.strokeStyle = 'rgba(225, 29, 72, 0.20)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let i = 0; i <= 120; i++) {
+          const ox = 0.45 + (i / 120) * (xMax - 0.45);
+          const oy = vol(ox);
+          if (i === 0) ctx.moveTo(tx(ox), ty(oy));
+          else ctx.lineTo(tx(ox), ty(oy));
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(225, 29, 72, 0.28)';
+        ctx.beginPath(); ctx.arc(tx(0.45), ty(1.63), 3.6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(tx(0.90), ty(1.00), 3.6, 0, Math.PI * 2); ctx.fill();
+
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i <= 180; i++) {
+          const ix = 0.66 + (i / 180) * (1.63 - 0.66);
+          const iy = volInv(ix);
+          if (iy <= yMax + 0.1) {
+            if (!started) { ctx.moveTo(tx(ix), ty(iy)); started = true; }
+            else ctx.lineTo(tx(ix), ty(iy));
+          }
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = '#2563eb';
+        ctx.beginPath(); ctx.arc(tx(1.63), ty(0.45), 4.6, 0, Math.PI * 2); ctx.fill();
+        drawPillLabel(ctx, '(1.63, 0.45)', tx(1.63) - 8, ty(0.45) - 12, { color: '#2563eb', align: 'right', baseline: 'bottom', font: '800 10px sans-serif' });
+
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(tx(0.97), ty(0.97), 5.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        drawPillLabel(ctx, '교점 (0.97, 0.97)', tx(0.97) + 10, ty(0.97) + 14, {
+          color: '#0f172a',
+          bg: 'rgba(255, 255, 255, 0.92)',
+          border: '#cbd5e1',
+          align: 'left',
+          baseline: 'middle',
+          font: '800 10px sans-serif'
+        });
+
+        if (state.quizPinData) {
+          const { guessConc, answerConc } = state.quizPinData;
+          const ansVol = vol(answerConc);
+          const guessVol = vol(guessConc);
+          const same = Math.abs(guessConc - answerConc) < 0.001;
+
+          ctx.fillStyle = '#059669';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(tx(ansVol), ty(answerConc), 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          drawPillLabel(ctx, same ? `정답·내 선택 (${answerConc.toFixed(2)}%)` : `정답 (${answerConc.toFixed(2)}%)`, tx(ansVol) + 10, ty(answerConc) - 6, {
+            color: '#059669',
+            bg: 'rgba(236, 253, 245, 0.94)',
+            border: '#6ee7b7',
+            align: 'left',
+            baseline: 'bottom',
+            font: '800 10px sans-serif'
+          });
+
+          if (!same) {
+            ctx.fillStyle = '#d97706';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.arc(tx(guessVol), ty(guessConc), 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+            const offsetY = Math.abs(ty(guessConc) - ty(answerConc)) < 26 ? 16 : 0;
+            drawPillLabel(ctx, `내 선택 (${guessConc.toFixed(2)}%)`, tx(guessVol) + 10, ty(guessConc) + offsetY, {
+              color: '#b45309',
+              bg: 'rgba(255, 251, 235, 0.94)',
+              border: '#fcd34d',
+              align: 'left',
+              baseline: 'middle',
+              font: '800 10px sans-serif'
+            });
+          }
+        }
+
+        const invY = volInv(curX);
+        const bx = tx(curX);
+        const by = ty(Math.min(yMax, invY));
+        const mx = tx(Math.min(xMax, invY));
+        const my = ty(curX);
+
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.30)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(mx, my);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(225, 29, 72, 0.30)';
+        ctx.beginPath(); ctx.arc(mx, my, 4.4, 0, Math.PI * 2); ctx.fill();
+
+        drawHandle(bx, by, '#2563eb');
+        ctx.restore();
+      }
+    }
+
+    /* ==========================================================================
+       9. 초기화, 리사이즈 & 부드러운 60fps 애니메이션 루프
+       ========================================================================== */
+    let resizeTimer = null;
+    function scheduleRedraw() {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => drawAll(), 35);
+    }
+
+    window.addEventListener('resize', scheduleRedraw);
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(scheduleRedraw);
+      [simRbcWrap, miniStabWrap, miniVolWrap, introLegendWrap, quizCanvasWrap, graphCanvasWrap, fnMiniRbcWrap].forEach((el) => {
+        if (el) ro.observe(el);
+      });
+    }
+
+    function animate(now) {
+      if (!state.lastFrameTime) state.lastFrameTime = now;
+      const dt = Math.min(0.05, Math.max(0.001, (now - state.lastFrameTime) / 1000));
+      state.lastFrameTime = now;
+      state.ambientTime = now * 0.0015;
+
+      // 탭 1이 열려 있고 퀴즈 잠금 상태가 아닐 때만 애니메이션 실행
+      if (state.activeTab === 'sim' && !state.tabsLocked) {
+        const diff = state.targetConc - state.visualConc;
+        state.visualConc = Math.abs(diff) > 0.0005 ? state.visualConc + diff * 0.25 : state.targetConc;
+
+        if (state.isBurst) {
+          state.burstProgress = Math.min(1, (now - state.burstStartTime) / 450);
+        }
+
+        const cfg = getWaterMode(state.visualConc);
+        updateWaterParticles(cfg, dt);
+
+        drawSimRBC(state.visualConc, state.ambientTime);
+        drawMiniStabilityGraph(state.visualConc);
+        drawMiniVolumeGraph(state.visualConc);
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    function initApp() {
+      updateSimUI(0.90);
+      setGraphStep(0);
+      requestAnimationFrame(() => drawAll());
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+    window.addEventListener('load', () => drawAll());
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
